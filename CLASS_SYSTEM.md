@@ -94,6 +94,23 @@ respecialization‑quest gate (the full flow is a later phase). Every change app
 `class_history` (previous selection closed, new one opened). **Switching never deletes
 earned Class XP or unique proficiency** — the ledgers are immutable and keyed by class.
 
+## Awakening
+
+A class can be chosen once it is awake. Berserker, Monk, and Mage start awake because their
+definitions set `startsAwake`; that flag does not write a `class_awakening` row and does not
+change Class XP multipliers. `EvaluateClassAwakeningUseCase` writes a permanent
+`BUILD_AFFINITY` row when a cached Build snapshot marks a defined, enabled class as
+dominant-eligible (coverage gate and defining trait, already decided by `BuildAffinityCalculator`).
+Classes with no definition are ignored, so an unseeded signature cannot awaken early. A later
+snapshot never revokes the row, and the evaluator awards no XP, proficiency, or selection.
+`ClassAwakeningObserver` runs that pass from `AscendApplication` once per snapshot `computedAt`.
+
+Onboarding writes `ONBOARDING_RECOMMENDATION` for the recommended class only when the player
+picks that class and it is not already awake. Picking any other awake class saves that class and
+leaves the recommendation asleep. The class step offers definitions that are awake or are the
+current recommendation; any other id is refused. Changing answers replaces a pick that is no
+longer selectable with the new recommendation.
+
 ## Class recommendation (`ClassRecommendationEngine`)
 
 Maps plain‑language goals + preferred training style (from the Awakening onboarding,

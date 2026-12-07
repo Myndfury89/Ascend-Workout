@@ -95,7 +95,16 @@ private fun StepScaffold(
             OnboardingStep.ABILITY_SNAPSHOT -> AbilitySnapshotStep(draft, viewModel::updateDraft)
             OnboardingStep.PHYSIOLOGY_LIMITATIONS -> PhysiologyLimitationsStep(draft, viewModel::updateDraft)
             OnboardingStep.CLASS_AFFINITY ->
-                ClassAffinityStep(draft, state.affinity, state.classDefinitions) { id ->
+                ClassAffinityStep(
+                    draft,
+                    state.affinity,
+                    state.classDefinitions,
+                    selectableClassIds(
+                        state.classDefinitions,
+                        state.awakeClassIds,
+                        state.affinity?.recommendedClassId,
+                    ),
+                ) { id ->
                     viewModel.updateDraft { it.copy(selectedClassId = id) }
                 }
             OnboardingStep.PLAN_REVIEW -> PlanReviewStep(draft, state.plan)

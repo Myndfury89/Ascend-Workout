@@ -3,6 +3,8 @@ package com.ascend.feature.onboarding
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ascend.core.common.LOCAL_USER_ID
+import com.ascend.core.domain.classes.AwakeningSource
+import com.ascend.core.domain.classes.ClassAwakeningRepository
 import com.ascend.core.domain.onboarding.AgeSafetyClassifier
 import com.ascend.core.domain.onboarding.AssessmentQuestSuggester
 import com.ascend.core.domain.onboarding.ClassAffinityAssessor
@@ -17,6 +19,7 @@ import com.ascend.core.domain.repository.QuestTemplateRepository
 import com.ascend.core.model.ClassChangeSource
 import com.ascend.core.model.onboarding.AgeRange
 import com.ascend.core.model.onboarding.AgeSafetyCategory
+import com.ascend.core.model.onboarding.ClassAffinityResult
 import com.ascend.core.model.onboarding.ONBOARDING_VERSION
 import com.ascend.core.model.onboarding.OnboardingState
 import com.ascend.core.model.onboarding.OnboardingStep
@@ -26,6 +29,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import javax.inject.Inject
 
 /**
@@ -41,6 +47,7 @@ class OnboardingViewModel
         private val onboardingRepository: OnboardingRepository,
         private val playerRepository: PlayerRepository,
         private val classRepository: ClassRepository,
+        private val awakeningRepository: ClassAwakeningRepository,
         private val questTemplateRepository: QuestTemplateRepository,
         private val ageClassifier: AgeSafetyClassifier,
         private val affinityAssessor: ClassAffinityAssessor,
@@ -59,6 +66,8 @@ class OnboardingViewModel
                 // (attributes, proficiency, tags) rather than name-only placeholders.
                 classRepository.seedDefinitions()
                 val definitions = classRepository.definitions()
+                // Starters are awake from the definition flag before any profile row exists.
+                val awakeIds = awakeningRepository.ids(userId)
                 val saved = onboardingRepository.getState(userId)
                 val assessment = onboardingRepository.getAssessment(userId)
                 val draft = assessment?.let { it.toDraft() } ?: OnboardingDraft()
@@ -70,6 +79,7 @@ class OnboardingViewModel
                         draft = draft,
                         ageSafetyCategory = category,
                         classDefinitions = definitions,
+                        awakeClassIds = awakeIds,
                     )
                 }
             }
@@ -156,12 +166,18 @@ class OnboardingViewModel
         }
 
         private suspend fun computeAffinity() {
-            val assessment = _uiState.value.draft.toAssessment(userId, _uiState.value.ageSafetyCategory, System.currentTimeMillis())
+            val state = _uiState.value
+            val assessment = state.draft.toAssessment(userId, state.ageSafetyCategory, System.currentTimeMillis())
             val result = affinityAssessor.assess(assessment, classRepository.definitions())
+            val selectable =
+                selectableClassIds(state.classDefinitions, state.awakeClassIds, result.recommendedClassId)
+            // A pick that is no longer awake or recommended cannot be saved, so follow the new recommendation.
+            val selected =
+                state.draft.selectedClassId?.takeIf { it in selectable } ?: result.recommendedClassId
             _uiState.update {
                 it.copy(
                     affinity = result,
-                    draft = it.draft.copy(selectedClassId = it.draft.selectedClassId ?: result.recommendedClassId),
+                    draft = it.draft.copy(selectedClassId = selected),
                 )
             }
         }
@@ -193,19 +209,8 @@ class OnboardingViewModel
                 playerRepository.setWeightUnit(userId, draft.weightUnit)
                 onboardingRepository.saveSafetyProfile(userId, category, ageClassifier.socialDefaults(category))
                 onboardingRepository.saveAssessment(draft.toAssessment(userId, category, now))
-                // Only an implemented, selectable class may be saved — a preview ("yet to awaken")
-                // id can never become a real selection even if one were somehow set.
-                draft.selectedClassId
-                    ?.takeIf { id -> state.classDefinitions.any { it.id == id } }
-                    ?.let {
-                        classRepository.setClasses(
-                            userId,
-                            it,
-                            null,
-                            selectionReason = "onboarding",
-                            changeSource = ClassChangeSource.ONBOARDING,
-                        )
-                    }
+                // Profile exists, so the awakening foreign key can be written before the selection.
+                saveClassSelection(state)
                 state.affinity?.let { onboardingRepository.saveAffinity(userId, it, now) }
                 state.plan?.let { plan ->
                     onboardingRepository.savePlan(plan)
@@ -224,6 +229,50 @@ class OnboardingViewModel
                 _uiState.update { it.copy(completed = true, currentStep = OnboardingStep.COMPLETION) }
             }
         }
+
+        /**
+         * Saves the chosen class when it is a definition that is awake or the current recommendation.
+         * The recommendation is awakened only when the player picked it and it was not already awake.
+         * Runs after [com.ascend.core.domain.repository.PlayerRepository.ensureLocalPlayer] so the
+         * awakening row's profile foreign key exists, and before [ClassRepository.setClasses].
+         */
+        private suspend fun saveClassSelection(state: OnboardingUiState) {
+            val selectable =
+                selectableClassIds(
+                    state.classDefinitions,
+                    state.awakeClassIds,
+                    state.affinity?.recommendedClassId,
+                )
+            val selectedId = state.draft.selectedClassId?.takeIf { it in selectable } ?: return
+            val affinity = state.affinity
+            if (
+                affinity != null &&
+                selectedId == affinity.recommendedClassId &&
+                !awakeningRepository.isAwake(userId, selectedId)
+            ) {
+                awakeningRepository.awaken(
+                    userId = userId,
+                    classId = selectedId,
+                    source = AwakeningSource.ONBOARDING_RECOMMENDATION,
+                    evidenceJson = onboardingAwakeningEvidence(affinity),
+                )
+            }
+            classRepository.setClasses(
+                userId,
+                selectedId,
+                null,
+                selectionReason = "onboarding",
+                changeSource = ClassChangeSource.ONBOARDING,
+            )
+        }
+
+        private fun onboardingAwakeningEvidence(affinity: ClassAffinityResult): String =
+            awakeningEvidenceJson.encodeToString(
+                OnboardingAwakeningEvidence(
+                    score = affinity.classScores[affinity.recommendedClassId] ?: 0.0,
+                    evidenceKeys = affinity.evidenceKeys,
+                ),
+            )
 
         private fun validate(state: OnboardingUiState): String? {
             val d = state.draft
@@ -250,3 +299,11 @@ class OnboardingViewModel
             }
         }
     }
+
+private val awakeningEvidenceJson = Json { ignoreUnknownKeys = true }
+
+@Serializable
+private data class OnboardingAwakeningEvidence(
+    val score: Double,
+    val evidenceKeys: List<String>,
+)

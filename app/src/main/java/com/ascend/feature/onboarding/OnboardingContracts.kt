@@ -138,6 +138,8 @@ data class OnboardingUiState(
     val validationError: String? = null,
     val affinity: ClassAffinityResult? = null,
     val classDefinitions: List<ClassDefinition> = emptyList(),
+    /** Class ids that are already awake for this player, including starters flagged `startsAwake`. */
+    val awakeClassIds: Set<String> = emptySet(),
     val plan: InitialQuestPlan? = null,
     val completed: Boolean = false,
 ) {

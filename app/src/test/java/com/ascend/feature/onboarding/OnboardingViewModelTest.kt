@@ -3,12 +3,16 @@ package com.ascend.feature.onboarding
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.ascend.core.common.BuildFlags
 import com.ascend.core.common.LOCAL_USER_ID
+import com.ascend.core.data.mapper.toEntity
+import com.ascend.core.data.repository.ClassAwakeningRepositoryImpl
 import com.ascend.core.data.repository.ClassRepositoryImpl
 import com.ascend.core.data.repository.OnboardingRepositoryImpl
 import com.ascend.core.data.repository.PlayerRepositoryImpl
 import com.ascend.core.data.repository.QuestTemplateRepositoryImpl
 import com.ascend.core.database.AscendDatabase
+import com.ascend.core.domain.classes.ClassCatalog
 import com.ascend.core.domain.classes.ClassRecommendationEngine
 import com.ascend.core.domain.onboarding.AgeSafetyClassifier
 import com.ascend.core.domain.onboarding.AssessmentQuestSuggester
@@ -18,7 +22,10 @@ import com.ascend.core.domain.onboarding.InitialQuestPlanGenerator
 import com.ascend.core.domain.progression.LevelCalculator
 import com.ascend.core.domain.quest.CreateQuestFromTemplateUseCase
 import com.ascend.core.domain.quest.QuestTargetValidator
+import com.ascend.core.model.ActivityTags
+import com.ascend.core.model.ClassDefinition
 import com.ascend.core.model.onboarding.ActivityDomain
+import com.ascend.core.model.onboarding.ActivityPreference
 import com.ascend.core.model.onboarding.AgeRange
 import com.ascend.core.model.onboarding.AgeSafetyCategory
 import com.ascend.core.model.onboarding.AssessmentQuestSuggestion
@@ -40,6 +47,11 @@ import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -73,6 +85,7 @@ class OnboardingViewModelTest {
     private lateinit var onboardingRepo: OnboardingRepositoryImpl
     private lateinit var playerRepo: PlayerRepositoryImpl
     private lateinit var classRepo: ClassRepositoryImpl
+    private lateinit var awakeningRepo: ClassAwakeningRepositoryImpl
     private lateinit var templateRepo: QuestTemplateRepositoryImpl
     private lateinit var questRepo: FakeQuestRepository
 
@@ -90,6 +103,8 @@ class OnboardingViewModelTest {
         onboardingRepo = OnboardingRepositoryImpl(db.onboardingDao(), db.playerDao()) { 100L }
         playerRepo = PlayerRepositoryImpl(db, db.playerDao(), LevelCalculator())
         classRepo = ClassRepositoryImpl(db, db.classDao(), LevelCalculator())
+        awakeningRepo =
+            ClassAwakeningRepositoryImpl(db.classAwakeningDao(), db.classDao(), BuildFlags(isDebug = false))
         templateRepo = QuestTemplateRepositoryImpl(db.questTemplateDao())
         questRepo = FakeQuestRepository()
     }
@@ -104,6 +119,7 @@ class OnboardingViewModelTest {
             onboardingRepo,
             playerRepo,
             classRepo,
+            awakeningRepo,
             templateRepo,
             AgeSafetyClassifier(),
             ClassAffinityAssessor(ClassRecommendationEngine()),
@@ -122,7 +138,11 @@ class OnboardingViewModelTest {
     }
 
     /** Fill required fields and advance from Welcome to the given target step. */
-    private fun OnboardingViewModel.walkTo(target: OnboardingStep) {
+    private fun OnboardingViewModel.walkTo(
+        target: OnboardingStep,
+        primaryGoal: PrimaryGoal = PrimaryGoal.STRENGTH,
+        preferences: Set<ActivityPreference> = setOf(ActivityPreference.WEIGHTLIFTING),
+    ) {
         step() // Welcome -> Basic profile
         updateDraft { it.copy(displayName = "Kai") }
         selectAgeRange(AgeRange.AGE_25_34)
@@ -130,8 +150,8 @@ class OnboardingViewModelTest {
         step() // -> Goals
         updateDraft {
             it.copy(
-                primaryGoal = PrimaryGoal.STRENGTH,
-                preferences = setOf(com.ascend.core.model.onboarding.ActivityPreference.WEIGHTLIFTING),
+                primaryGoal = primaryGoal,
+                preferences = preferences,
             )
         }
         if (target == OnboardingStep.GOALS) return
@@ -316,6 +336,190 @@ class OnboardingViewModelTest {
         assertAssessStepsRestored(suggestions!!)
         assertTrue(suggestions.any { it.id == "assess-strength" })
         assertTrue(suggestions.any { it.id == "assess-cardio" })
+    }
+
+    @Test
+    fun `completing with the recommended class records an onboarding awakening before saving it`() {
+        val vm = newViewModel()
+        idle()
+        vm.walkTo(OnboardingStep.PLAN_REVIEW)
+        idle()
+        assertEquals("berserker", vm.uiState.value.affinity?.recommendedClassId)
+        assertEquals("berserker", vm.uiState.value.draft.selectedClassId)
+        assertTrue(vm.uiState.value.awakeClassIds.contains("berserker"))
+        vm.complete()
+        idle()
+
+        assertTrue(vm.uiState.value.completed)
+        assertEquals("berserker", runBlocking { classRepo.getSelection(LOCAL_USER_ID) }.primaryClassId)
+        // The recommended starter is already awake, so completion writes no awakening row.
+        assertTrue(awakeningRows().isEmpty())
+        assertEquals(0, tableCount("class_xp_transaction"))
+        assertEquals(0, tableCount("class_proficiency_transaction"))
+    }
+
+    @Test
+    fun `a non-selectable class id is never saved`() {
+        insertDefinition(sportWarden())
+        val vm = newViewModel()
+        idle()
+        vm.walkTo(OnboardingStep.PLAN_REVIEW)
+        idle()
+        assertEquals("berserker", vm.uiState.value.affinity?.recommendedClassId)
+        assertTrue(vm.uiState.value.classDefinitions.any { it.id == "warden" && !it.startsAwake })
+        vm.updateDraft { it.copy(selectedClassId = "warden") }
+        vm.complete()
+        idle()
+
+        assertTrue(vm.uiState.value.completed)
+        assertNull(
+            "a locked non-recommended class must not become the selection",
+            runBlocking { classRepo.getSelection(LOCAL_USER_ID) }.primaryClassId,
+        )
+        assertTrue(awakeningRows().isEmpty())
+    }
+
+    @Test
+    fun `a recommended non-starter is awakened with ONBOARDING_RECOMMENDATION and saved`() {
+        insertDefinition(sportWarden())
+        val vm = newViewModel()
+        idle()
+        vm.walkTo(
+            OnboardingStep.PLAN_REVIEW,
+            primaryGoal = PrimaryGoal.SPORT_PERFORMANCE,
+            preferences = emptySet(),
+        )
+        idle()
+        val affinity = vm.uiState.value.affinity
+        assertNotNull(affinity)
+        // A tied score would rank the awake starter first. Warden has to win on score.
+        assertEquals("warden", affinity!!.recommendedClassId)
+        assertTrue(affinity.classScores.getValue("warden") > affinity.classScores.getValue("berserker"))
+        assertEquals("warden", vm.uiState.value.draft.selectedClassId)
+        assertFalse(vm.uiState.value.awakeClassIds.contains("warden"))
+        vm.complete()
+        idle()
+
+        assertTrue(vm.uiState.value.completed)
+        assertEquals("warden", runBlocking { classRepo.getSelection(LOCAL_USER_ID) }.primaryClassId)
+        val rows = awakeningRows()
+        assertEquals(1, rows.size)
+        val row = rows.single()
+        assertEquals("warden", row.classId)
+        assertEquals("ONBOARDING_RECOMMENDATION", row.source)
+        val evidence = Json.parseToJsonElement(row.evidenceJson!!).jsonObject
+        assertEquals(affinity.classScores.getValue("warden"), evidence.getValue("score").jsonPrimitive.double, 0.0)
+        val keys = evidence.getValue("evidenceKeys").jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(affinity.evidenceKeys, keys)
+        assertTrue(keys.contains("goal:SPORT_PERFORMANCE"))
+        assertEquals(0, tableCount("class_xp_transaction"))
+        assertEquals(0, tableCount("class_proficiency_transaction"))
+    }
+
+    @Test
+    fun `changing answers resets a stale non-selectable pick to the new recommendation`() {
+        insertDefinition(sportWarden())
+        val vm = newViewModel()
+        idle()
+        vm.walkTo(
+            OnboardingStep.CLASS_AFFINITY,
+            primaryGoal = PrimaryGoal.SPORT_PERFORMANCE,
+            preferences = emptySet(),
+        )
+        idle()
+        assertEquals("warden", vm.uiState.value.affinity?.recommendedClassId)
+        assertEquals("warden", vm.uiState.value.draft.selectedClassId)
+
+        val stepsBack = OnboardingStep.CLASS_AFFINITY.ordinal - OnboardingStep.GOALS.ordinal
+        repeat(stepsBack) { vm.back() }
+        assertEquals(OnboardingStep.GOALS, vm.uiState.value.currentStep)
+        vm.updateDraft {
+            it.copy(
+                primaryGoal = PrimaryGoal.STRENGTH,
+                preferences = setOf(ActivityPreference.WEIGHTLIFTING),
+            )
+        }
+        repeat(stepsBack) { vm.step() }
+
+        val state = vm.uiState.value
+        assertEquals(OnboardingStep.CLASS_AFFINITY, state.currentStep)
+        assertEquals("berserker", state.affinity?.recommendedClassId)
+        assertEquals("berserker", state.draft.selectedClassId)
+        val selectable =
+            selectableClassIds(state.classDefinitions, state.awakeClassIds, state.affinity?.recommendedClassId)
+        assertTrue(selectable.contains("berserker"))
+        assertFalse(selectable.contains("warden"))
+    }
+
+    @Test
+    fun `a starter pick does not awaken the recommendation`() {
+        insertDefinition(sportWarden())
+        val vm = newViewModel()
+        idle()
+        vm.walkTo(
+            OnboardingStep.PLAN_REVIEW,
+            primaryGoal = PrimaryGoal.SPORT_PERFORMANCE,
+            preferences = emptySet(),
+        )
+        idle()
+        assertEquals("warden", vm.uiState.value.affinity?.recommendedClassId)
+        vm.updateDraft { it.copy(selectedClassId = "berserker") }
+        vm.complete()
+        idle()
+
+        assertTrue(vm.uiState.value.completed)
+        assertEquals("berserker", runBlocking { classRepo.getSelection(LOCAL_USER_ID) }.primaryClassId)
+        assertTrue("picking a starter must not awaken the unpicked recommendation", awakeningRows().isEmpty())
+        assertEquals(0, tableCount("class_xp_transaction"))
+        assertEquals(0, tableCount("class_proficiency_transaction"))
+    }
+
+    private fun insertDefinition(definition: ClassDefinition) {
+        runBlocking { db.classDao().upsertDefinitions(listOf(definition.toEntity(0L))) }
+    }
+
+    /** Outscores every starter for a Sport performance goal, and loses to Berserker for Strength. */
+    private fun sportWarden(): ClassDefinition =
+        ClassCatalog.BERSERKER.copy(
+            id = "warden",
+            name = "Warden",
+            classTitle = "Keeper of the Field",
+            description = "Sport performance through explosive combat training.",
+            fitnessIdentity = "Sport performance and combat readiness",
+            favoredWorkoutCategories = listOf("Sport performance", "Combat"),
+            favoredTags = setOf(ActivityTags.EXPLOSIVE, ActivityTags.COMBAT),
+            uniqueProficiencyKey = "FIELD_SENSE",
+            uniqueProficiencyName = "Field Sense",
+            startsAwake = false,
+            enabled = true,
+        )
+
+    private data class AwakeningRow(
+        val classId: String,
+        val source: String,
+        val evidenceJson: String?,
+    )
+
+    private fun awakeningRows(): List<AwakeningRow> {
+        val rows = mutableListOf<AwakeningRow>()
+        db.query(
+            androidx.sqlite.db.SimpleSQLiteQuery(
+                "SELECT classId, source, evidenceJson FROM class_awakening WHERE userId = ?",
+                arrayOf(LOCAL_USER_ID),
+            ),
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                rows += AwakeningRow(cursor.getString(0), cursor.getString(1), cursor.getString(2))
+            }
+        }
+        return rows
+    }
+
+    private fun tableCount(table: String): Int {
+        db.query(androidx.sqlite.db.SimpleSQLiteQuery("SELECT COUNT(*) FROM $table")).use { cursor ->
+            cursor.moveToFirst()
+            return cursor.getInt(0)
+        }
     }
 
     private fun assertHealthConnectSuggestionAbsent(suggestions: List<AssessmentQuestSuggestion>) {

@@ -42,9 +42,11 @@ import com.ascend.core.model.ClassDefinition
 import com.ascend.core.model.onboarding.ClassAffinityResult
 
 /*
- * The class-selection step. Every implemented class is a rich, selectable card (affinity summary,
- * training styles, unique proficiency, strongest attributes, a match indicator, and a full-details
- * sheet). The recommended card is marked and shows the "why" derived from the player's own answers.
+ * The class-selection step. Every implemented class is a rich card (affinity summary, training
+ * styles, unique proficiency, strongest attributes, a match indicator, and a full-details sheet).
+ * A card accepts a tap only when its id is in [selectable] — already awake, or the current
+ * recommendation. With the three starters every card is selectable, so the step looks unchanged.
+ * The recommended card is marked and shows the "why" derived from the player's own answers.
  * Planned-but-unbuilt classes appear in a clearly-unavailable "Paths Yet to Awaken" preview that can
  * never be saved as a selection. Nothing here branches on a class id — cards render from definition
  * data, so a new seeded class needs no UI change.
@@ -55,6 +57,7 @@ fun ClassAffinityStep(
     draft: OnboardingDraft,
     affinity: ClassAffinityResult?,
     definitions: List<ClassDefinition>,
+    selectable: Set<String> = definitions.map { it.id }.toSet(),
     onSelectClass: (String) -> Unit,
 ) {
     OnboardingHint(
@@ -70,6 +73,7 @@ fun ClassAffinityStep(
     var previewFor by remember { mutableStateOf<PreviewClass?>(null) }
 
     ordered.forEach { def ->
+        val canSelect = def.id in selectable
         ClassCard(
             def = def,
             recommended = def.id == affinity?.recommendedClassId,
@@ -77,7 +81,8 @@ fun ClassAffinityStep(
             score = affinity?.classScores?.get(def.id) ?: 0.0,
             maxScore = maxScore,
             rationale = if (def.id == affinity?.recommendedClassId) affinity.rationale else null,
-            onSelect = { onSelectClass(def.id) },
+            selectable = canSelect,
+            onSelect = { if (canSelect) onSelectClass(def.id) },
             onDetails = { detailsFor = def },
         )
         Spacer(Modifier.height(12.dp))
@@ -133,6 +138,7 @@ private fun ClassCard(
     score: Double,
     maxScore: Double,
     rationale: String?,
+    selectable: Boolean,
     onSelect: () -> Unit,
     onDetails: () -> Unit,
 ) {
@@ -146,7 +152,7 @@ private fun ClassCard(
             .clip(RoundedCornerShape(14.dp))
             .background(OnboardingPalette.card)
             .border(if (selected) 2.dp else 1.dp, border, RoundedCornerShape(14.dp))
-            .clickable(onClick = onSelect)
+            .clickable(enabled = selectable, onClick = onSelect)
             .padding(16.dp)
             .semantics { contentDescription = cardDescription },
     ) {

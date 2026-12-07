@@ -10,9 +10,11 @@ import com.ascend.core.model.ClassPresentation
  * source of balancing defaults, kept out of the calculators. Rows whose ids are
  * absent are inserted into `class_definition`; existing rows are never overwritten.
  * The engine reads definitions from the repository and never branches on the class
- * id. Berserker, Monk, and Mage start awake (`startsAwake`); further classes can be
- * added here (or as DB rows) and stay asleep until a permanent per-user awakening
- * is recorded.
+ * id. Berserker, Monk, and Mage start awake (`startsAwake`); Assassin, Fighter, Ranger
+ * and Guardian are seeded alongside them but stay Locked until a permanent per-user
+ * awakening is recorded (Build affinity or an onboarding recommendation). Further
+ * classes can be added here (or as DB rows) the same way. The four new classes use the
+ * approved Option B attribute multipliers (`CLASS-MAPPINGS-COMPARISON-2026-11-21.md` §6).
  */
 object ClassCatalog {
     val BERSERKER =
@@ -128,7 +130,183 @@ object ClassCatalog {
             startsAwake = true,
         )
 
-    val ALL: List<ClassDefinition> = listOf(BERSERKER, MONK, MAGE)
+    val ASSASSIN =
+        ClassDefinition(
+            id = "assassin",
+            name = "Assassin",
+            classTitle = "Blade of the Instant",
+            description =
+                "Speed and precision — explosive bursts, sharp footwork, and striking at the decisive moment.",
+            fitnessIdentity = "Fast, explosive, and precise",
+            favoredWorkoutCategories =
+                listOf("Sprint intervals", "Boxing", "Agility drills", "Footwork", "Reaction work", "Explosive calisthenics"),
+            favoredTags = setOf(ActivityTags.EXPLOSIVE, ActivityTags.HIGH_INTENSITY_CARDIO, ActivityTags.COMBAT),
+            primaryAttributes = listOf(AttributeType.AGILITY),
+            secondaryAttributes = listOf(AttributeType.DISCIPLINE),
+            attributeMultipliers =
+                mapOf(
+                    AttributeType.STRENGTH to 0.85,
+                    AttributeType.ENDURANCE to 0.85,
+                    AttributeType.AGILITY to 1.50,
+                    AttributeType.DISCIPLINE to 1.30,
+                    AttributeType.RECOVERY to 0.70,
+                ),
+            uniqueProficiencyKey = "PRECISION",
+            uniqueProficiencyName = "Precision",
+            favoredClassXpMultiplier = 1.30,
+            neutralClassXpMultiplier = 0.75,
+            presentation =
+                ClassPresentation(
+                    statusThemeKey = "assassin",
+                    frameVariantKey = "sharp",
+                    accentTokenKey = "nightshade",
+                    proficiencyIconKey = "precision",
+                    idleEffectKey = "flicker_edge",
+                    progressionEffectKey = "snap_fast",
+                ),
+            startsAwake = false,
+        )
+
+    val FIGHTER =
+        ClassDefinition(
+            id = "fighter",
+            name = "Fighter",
+            classTitle = "Champion of the Round",
+            description =
+                "The complete athlete — strength, conditioning, and combat rhythm trained together.",
+            fitnessIdentity = "Balanced strength and conditioning",
+            favoredWorkoutCategories =
+                listOf(
+                    "Mixed resistance training",
+                    "Boxing or martial arts",
+                    "Circuits",
+                    "Conditioning",
+                    "Functional strength",
+                    "Balanced athletic development",
+                ),
+            favoredTags =
+                setOf(
+                    ActivityTags.HEAVY_STRENGTH,
+                    ActivityTags.COMBAT,
+                    ActivityTags.HIGH_INTENSITY_CARDIO,
+                    ActivityTags.MUSCULAR_ENDURANCE,
+                ),
+            primaryAttributes = listOf(AttributeType.STRENGTH, AttributeType.ENDURANCE),
+            secondaryAttributes = listOf(AttributeType.AGILITY),
+            attributeMultipliers =
+                mapOf(
+                    AttributeType.STRENGTH to 1.35,
+                    AttributeType.ENDURANCE to 1.30,
+                    AttributeType.AGILITY to 1.20,
+                    AttributeType.DISCIPLINE to 0.85,
+                    AttributeType.RECOVERY to 0.75,
+                ),
+            uniqueProficiencyKey = "COMBAT_RHYTHM",
+            uniqueProficiencyName = "Combat Rhythm",
+            favoredClassXpMultiplier = 1.30,
+            neutralClassXpMultiplier = 0.75,
+            presentation =
+                ClassPresentation(
+                    statusThemeKey = "fighter",
+                    frameVariantKey = "versatile",
+                    accentTokenKey = "steel",
+                    proficiencyIconKey = "combat_rhythm",
+                    idleEffectKey = "rhythmic_beat",
+                    progressionEffectKey = "combo_sequence",
+                ),
+            startsAwake = false,
+        )
+
+    val RANGER =
+        ClassDefinition(
+            id = "ranger",
+            name = "Ranger",
+            classTitle = "Walker of the Long Road",
+            description =
+                "Distance and terrain — steady endurance carried over long roads and uneven ground.",
+            fitnessIdentity = "Durable distance endurance",
+            favoredWorkoutCategories =
+                listOf(
+                    "Running",
+                    "Hiking",
+                    "Walking distance",
+                    "Outdoor conditioning",
+                    "Coordination",
+                    "Steady-state endurance",
+                ),
+            favoredTags = setOf(ActivityTags.STEADY_STATE_CARDIO, ActivityTags.MUSCULAR_ENDURANCE, ActivityTags.BALANCE),
+            primaryAttributes = listOf(AttributeType.ENDURANCE),
+            secondaryAttributes = listOf(AttributeType.AGILITY),
+            attributeMultipliers =
+                mapOf(
+                    AttributeType.STRENGTH to 0.75,
+                    AttributeType.ENDURANCE to 1.45,
+                    AttributeType.AGILITY to 1.30,
+                    AttributeType.DISCIPLINE to 0.95,
+                    AttributeType.RECOVERY to 0.80,
+                ),
+            uniqueProficiencyKey = "PURSUIT",
+            uniqueProficiencyName = "Pursuit",
+            favoredClassXpMultiplier = 1.30,
+            neutralClassXpMultiplier = 0.75,
+            presentation =
+                ClassPresentation(
+                    statusThemeKey = "ranger",
+                    frameVariantKey = "trail",
+                    accentTokenKey = "jade",
+                    proficiencyIconKey = "pursuit",
+                    idleEffectKey = "drifting_trail",
+                    progressionEffectKey = "long_continuous",
+                ),
+            startsAwake = false,
+        )
+
+    val GUARDIAN =
+        ClassDefinition(
+            id = "guardian",
+            name = "Guardian",
+            classTitle = "Bulwark of the Line",
+            description =
+                "Strength that holds — loaded, controlled, and built to last through recovery and stability.",
+            fitnessIdentity = "Strong, stable, and resilient",
+            favoredWorkoutCategories =
+                listOf(
+                    "Loaded carries",
+                    "Core stability",
+                    "Controlled strength",
+                    "Work capacity",
+                    "Recovery consistency",
+                    "Injury-conscious substitutions",
+                ),
+            favoredTags =
+                setOf(ActivityTags.HEAVY_STRENGTH, ActivityTags.MUSCULAR_ENDURANCE, ActivityTags.RECOVERY, ActivityTags.BALANCE),
+            primaryAttributes = listOf(AttributeType.STRENGTH),
+            secondaryAttributes = listOf(AttributeType.RECOVERY, AttributeType.ENDURANCE),
+            attributeMultipliers =
+                mapOf(
+                    AttributeType.STRENGTH to 1.40,
+                    AttributeType.ENDURANCE to 1.25,
+                    AttributeType.AGILITY to 0.70,
+                    AttributeType.DISCIPLINE to 1.15,
+                    AttributeType.RECOVERY to 1.35,
+                ),
+            uniqueProficiencyKey = "FORTITUDE",
+            uniqueProficiencyName = "Fortitude",
+            favoredClassXpMultiplier = 1.30,
+            neutralClassXpMultiplier = 0.75,
+            presentation =
+                ClassPresentation(
+                    statusThemeKey = "guardian",
+                    frameVariantKey = "fortified",
+                    accentTokenKey = "gold",
+                    proficiencyIconKey = "fortitude",
+                    idleEffectKey = "grounded_hold",
+                    progressionEffectKey = "stacked_steady",
+                ),
+            startsAwake = false,
+        )
+
+    val ALL: List<ClassDefinition> = listOf(BERSERKER, MONK, MAGE, ASSASSIN, FIGHTER, RANGER, GUARDIAN)
 
     fun byId(id: String?): ClassDefinition? = ALL.firstOrNull { it.id == id }
 }

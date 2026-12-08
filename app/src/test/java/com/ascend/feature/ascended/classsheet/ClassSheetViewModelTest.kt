@@ -105,8 +105,7 @@ class ClassSheetViewModelTest {
         return vm
     }
 
-    private fun primaryHistory() =
-        runBlocking { classes.getHistory(userId) }.filter { it.slot == ClassSlot.PRIMARY }
+    private fun primaryHistory() = runBlocking { classes.getHistory(userId) }.filter { it.slot == ClassSlot.PRIMARY }
 
     @Test
     fun `lists all seven classes with awake and locked state`() {

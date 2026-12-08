@@ -83,18 +83,20 @@ class LockedProgressFormatterTest {
 
     @Test
     fun `defining trait zero or unavailable reads no qualifying training`() {
-        val zero = LockedProgressFormatter.format(
-            affinity(coverage = 0.10),
-            guardian,
-            profileWith(BuildCharacteristic.STRENGTH, EvidenceState.ZERO),
-        )
+        val zero =
+            LockedProgressFormatter.format(
+                affinity(coverage = 0.10),
+                guardian,
+                profileWith(BuildCharacteristic.STRENGTH, EvidenceState.ZERO),
+            )
         assertEquals("Strength: no qualifying training yet", zero.traitLine)
 
-        val unavailable = LockedProgressFormatter.format(
-            affinity(coverage = 0.10),
-            guardian,
-            profileWith(BuildCharacteristic.STRENGTH, EvidenceState.UNAVAILABLE),
-        )
+        val unavailable =
+            LockedProgressFormatter.format(
+                affinity(coverage = 0.10),
+                guardian,
+                profileWith(BuildCharacteristic.STRENGTH, EvidenceState.UNAVAILABLE),
+            )
         assertEquals("Strength: no qualifying training yet", unavailable.traitLine)
     }
 

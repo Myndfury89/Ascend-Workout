@@ -49,7 +49,7 @@ class ClassRepositoryTest {
             classes.seedDefinitions() // idempotent
 
             val defs = classes.definitions()
-            assertEquals(3, defs.size)
+            assertEquals(7, defs.size)
 
             val berserker = classes.definition("berserker")!!
             assertEquals(1.50, berserker.attributeMultipliers[AttributeType.STRENGTH]!!, 1e-9)

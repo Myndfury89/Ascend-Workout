@@ -103,7 +103,8 @@ class EvaluateClassAwakeningUseCaseTest {
                     affinity(BuildClass.RANGER, 0.9, true),
                     affinity(BuildClass.MONK, 0.8, true),
                 )
-            classes.definitions = ClassCatalog.ALL + rangerDefinition(enabled = true)
+            // Ranger is a real, enabled definition now, but it is already awake, so only Monk is written.
+            classes.definitions = ClassCatalog.ALL
             assertEquals(listOf("monk"), useCase.evaluate(userId, snap))
             assertEquals(setOf("monk"), awakenings.storedIds(userId))
         }
@@ -111,6 +112,8 @@ class EvaluateClassAwakeningUseCaseTest {
     @Test
     fun `ignores eligible classes with no definition`() =
         runTest {
+            // A build can resemble a class the install has not seeded yet; drop Ranger's definition.
+            classes.definitions = ClassCatalog.ALL.filter { it.id != BuildClass.RANGER.id }
             val awakened = useCase.evaluate(userId, snapshot(9L, affinity(BuildClass.RANGER, 0.9, true)))
             assertTrue("unseeded ranger must not be written", awakened.isEmpty())
             assertTrue(awakenings.rows.isEmpty())
@@ -120,7 +123,8 @@ class EvaluateClassAwakeningUseCaseTest {
     @Test
     fun `ignores disabled definitions`() =
         runTest {
-            classes.definitions = ClassCatalog.ALL + rangerDefinition(enabled = false)
+            classes.definitions =
+                ClassCatalog.ALL.map { if (it.id == BuildClass.RANGER.id) it.copy(enabled = false) else it }
             val awakened = useCase.evaluate(userId, snapshot(10L, affinity(BuildClass.RANGER, 0.9, true)))
             assertTrue(awakened.isEmpty())
             assertTrue(awakenings.rows.isEmpty())
@@ -181,14 +185,6 @@ class EvaluateClassAwakeningUseCaseTest {
                     ranked = affinities.toList(),
                     dominant = affinities.firstOrNull { it.dominantEligible },
                 ),
-        )
-
-    private fun rangerDefinition(enabled: Boolean): ClassDefinition =
-        ClassCatalog.BERSERKER.copy(
-            id = BuildClass.RANGER.id,
-            name = "Ranger",
-            enabled = enabled,
-            startsAwake = false,
         )
 }
 

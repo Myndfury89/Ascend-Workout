@@ -36,20 +36,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.ascend.core.domain.classes.ClassAffinityVocabulary
-import com.ascend.core.domain.classes.PreviewClass
-import com.ascend.core.domain.classes.PreviewClassCatalog
 import com.ascend.core.model.ClassDefinition
 import com.ascend.core.model.onboarding.ClassAffinityResult
 
 /*
- * The class-selection step. Every implemented class is a rich card (affinity summary, training
- * styles, unique proficiency, strongest attributes, a match indicator, and a full-details sheet).
- * A card accepts a tap only when its id is in [selectable] — already awake, or the current
- * recommendation. With the three starters every card is selectable, so the step looks unchanged.
- * The recommended card is marked and shows the "why" derived from the player's own answers.
- * Planned-but-unbuilt classes appear in a clearly-unavailable "Paths Yet to Awaken" preview that can
- * never be saved as a selection. Nothing here branches on a class id — cards render from definition
- * data, so a new seeded class needs no UI change.
+ * The class-selection step. Every class is a rich card (affinity summary, training styles, unique
+ * proficiency, strongest attributes, a match indicator, and a full-details sheet). A card accepts a
+ * tap only when its id is in [selectable] — a class already awake, or the current recommendation.
+ * All seven classes render through the same card; a class that is not selectable is shown dimmed with
+ * a "Locked" badge and announced as locked, but its details stay viewable. The recommended card is
+ * marked and shows the "why" derived from the player's own answers. Nothing here branches on a class
+ * id — cards render from definition data, so a new seeded class needs no UI change.
  */
 
 @Composable
@@ -62,15 +59,14 @@ fun ClassAffinityStep(
 ) {
     OnboardingHint(
         "Your class shapes training priorities, Class XP, and a unique proficiency — it never locks " +
-            "exercises, attributes, Skills, or rank. Any class is available regardless of the suggestion, " +
-            "and you can change it later.",
+            "exercises, attributes, Skills, or rank. Starter classes and your recommended class are " +
+            "available now; others awaken through training.",
     )
 
     val maxScore = affinity?.classScores?.values?.maxOrNull() ?: 0.0
     val ordered = orderedForDisplay(definitions, affinity)
 
     var detailsFor by remember { mutableStateOf<ClassDefinition?>(null) }
-    var previewFor by remember { mutableStateOf<PreviewClass?>(null) }
 
     ordered.forEach { def ->
         val canSelect = def.id in selectable
@@ -88,20 +84,7 @@ fun ClassAffinityStep(
         Spacer(Modifier.height(12.dp))
     }
 
-    if (PreviewClassCatalog.ALL.isNotEmpty()) {
-        Spacer(Modifier.height(8.dp))
-        Text("Paths Yet to Awaken", color = OnboardingPalette.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(4.dp))
-        Text("In development — previewed here, not yet selectable.", color = OnboardingPalette.textMuted, fontSize = 13.sp)
-        Spacer(Modifier.height(12.dp))
-        PreviewClassCatalog.ALL.forEach { preview ->
-            PreviewClassCard(preview = preview, onDetails = { previewFor = preview })
-            Spacer(Modifier.height(12.dp))
-        }
-    }
-
     detailsFor?.let { ClassDetailsDialog(def = it, onDismiss = { detailsFor = null }) }
-    previewFor?.let { PreviewDetailsDialog(preview = it, onDismiss = { previewFor = null }) }
 }
 
 /** Recommended class first, then the rest by descending match score (stable) — no id conditionals. */
@@ -143,28 +126,17 @@ private fun ClassCard(
     onDetails: () -> Unit,
 ) {
     val border = if (selected) OnboardingPalette.accent else OnboardingPalette.cardBorder
-    val selectionState = if (selected) "selected" else "not selected"
-    val recommendedLabel = if (recommended) "Recommended. " else ""
-    val cardDescription = "${def.name} class, $selectionState. $recommendedLabel${def.classTitle}"
     Column(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(OnboardingPalette.card)
+            .background(if (selectable) OnboardingPalette.card else OnboardingPalette.ground)
             .border(if (selected) 2.dp else 1.dp, border, RoundedCornerShape(14.dp))
             .clickable(enabled = selectable, onClick = onSelect)
             .padding(16.dp)
-            .semantics { contentDescription = cardDescription },
+            .semantics { contentDescription = classCardDescription(def, selected, recommended, selectable) },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (selected) {
-                Icon(Icons.Filled.Check, contentDescription = null, tint = OnboardingPalette.accent, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-            }
-            Text(def.name, color = OnboardingPalette.textPrimary, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.weight(1f))
-            if (recommended) Badge("Recommended")
-        }
+        ClassCardHeader(name = def.name, selected = selected, recommended = recommended, selectable = selectable)
         Spacer(Modifier.height(4.dp))
         Text(def.classTitle, color = OnboardingPalette.textMuted, fontSize = 12.sp)
 
@@ -194,45 +166,71 @@ private fun ClassCard(
         )
 
         Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onDetails) { Text("Details", color = OnboardingPalette.accent, fontSize = 13.sp) }
-            Spacer(Modifier.weight(1f))
-            Text(
-                if (selected) "Selected" else "Tap to choose",
-                color = if (selected) OnboardingPalette.accent else OnboardingPalette.textMuted,
-                fontSize = 13.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        ClassCardFooter(selectable = selectable, selected = selected, onDetails = onDetails)
+    }
+}
+
+/** Accessibility label for a card: a selectable card states its selection + recommendation; a locked one says so. */
+private fun classCardDescription(
+    def: ClassDefinition,
+    selected: Boolean,
+    recommended: Boolean,
+    selectable: Boolean,
+): String {
+    if (!selectable) return "${def.name} class, locked. ${def.classTitle}"
+    val selectionState = if (selected) "selected" else "not selected"
+    val recommendedLabel = if (recommended) "Recommended. " else ""
+    return "${def.name} class, $selectionState. $recommendedLabel${def.classTitle}"
+}
+
+@Composable
+private fun ClassCardHeader(
+    name: String,
+    selected: Boolean,
+    recommended: Boolean,
+    selectable: Boolean,
+) {
+    val nameColor = if (selectable) OnboardingPalette.textPrimary else OnboardingPalette.textMuted
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (selected) {
+            Icon(
+                Icons.Filled.Check,
+                contentDescription = null,
+                tint = OnboardingPalette.accent,
+                modifier = Modifier.size(18.dp),
             )
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(name, color = nameColor, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.weight(1f))
+        when {
+            recommended -> Badge("Recommended")
+            !selectable -> Badge("Locked", muted = true)
         }
     }
 }
 
 @Composable
-private fun PreviewClassCard(
-    preview: PreviewClass,
+private fun ClassCardFooter(
+    selectable: Boolean,
+    selected: Boolean,
     onDetails: () -> Unit,
 ) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(OnboardingPalette.ground)
-            .border(1.dp, OnboardingPalette.cardBorder, RoundedCornerShape(14.dp))
-            .padding(16.dp)
-            .semantics { contentDescription = "${preview.name}, coming later, not selectable" },
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(preview.name, color = OnboardingPalette.textMuted, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.weight(1f))
-            Badge("Coming later", muted = true)
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(preview.affinitySummary, color = OnboardingPalette.textMuted, fontSize = 13.sp)
-        Spacer(Modifier.height(8.dp))
-        LabelledLine("Typical styles", preview.primaryStyles.take(3).joinToString(" • "), muted = true)
-        LabelledLine("Suggested proficiency", preview.suggestedProficiencyName, muted = true)
-        Spacer(Modifier.height(4.dp))
-        TextButton(onClick = onDetails) { Text("Details", color = OnboardingPalette.textMuted, fontSize = 13.sp) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = onDetails) { Text("Details", color = OnboardingPalette.accent, fontSize = 13.sp) }
+        Spacer(Modifier.weight(1f))
+        val footer =
+            when {
+                !selectable -> "Locked — awaken through training."
+                selected -> "Selected"
+                else -> "Tap to choose"
+            }
+        Text(
+            footer,
+            color = if (selected) OnboardingPalette.accent else OnboardingPalette.textMuted,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        )
     }
 }
 
@@ -323,23 +321,6 @@ private fun ClassDetailsDialog(
             "Choosing ${def.name} emphasises these priorities and grows its unique proficiency faster — " +
                 "it does not restrict any exercise, universal attribute, transferable Skill, workout type, or rank. " +
                 "You can train and progress anything from any path.",
-        )
-    }
-}
-
-@Composable
-private fun PreviewDetailsDialog(
-    preview: PreviewClass,
-    onDismiss: () -> Unit,
-) {
-    DetailsScaffold(title = preview.name, subtitle = "Coming later — not yet selectable", onDismiss = onDismiss) {
-        DetailSection("Direction", preview.affinitySummary)
-        DetailSection("Typical styles", preview.primaryStyles.joinToString(" • "))
-        DetailSection("Suggested proficiency", preview.suggestedProficiencyName)
-        Spacer(Modifier.height(12.dp))
-        DetailParagraph(
-            "This path is still being designed. Its full progression rules aren't finalised, so it can't be " +
-                "selected yet. When it's ready it will appear as a full, selectable class.",
         )
     }
 }

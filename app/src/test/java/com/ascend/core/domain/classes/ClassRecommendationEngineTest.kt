@@ -94,7 +94,12 @@ class ClassRecommendationEngineTest {
         listOf(defs, defs.reversed()).forEach { definitions ->
             val rec = engine.recommend(input, definitions)!!
             assertEquals("mage", rec.recommended.classId)
-            assertEquals(listOf("monk", "berserker"), rec.alternatives.map { it.classId })
+            // Both starters that match tie at the top (Mage before Monk by name), then the matching
+            // non-starter Ranger, then the remaining classes: starter Berserker, then A→Z non-starters.
+            assertEquals(
+                listOf("monk", "ranger", "berserker", "assassin", "fighter", "guardian"),
+                rec.alternatives.map { it.classId },
+            )
         }
     }
 
@@ -105,8 +110,10 @@ class ClassRecommendationEngineTest {
             ClassRecommendationInput(
                 goalTags = setOf(ActivityTags.MOBILITY, ActivityTags.STEADY_STATE_CARDIO),
             )
-        val expected = listOf("mage", "monk", "berserker", "aegis")
-        (defs + aegis).permutations().forEach { definitions ->
+        // Two tied starters, a tied non-starter, and a zero-score non-starter prove the full ordering.
+        val subset = listOf(ClassCatalog.MAGE, ClassCatalog.MONK, ClassCatalog.RANGER, aegis)
+        val expected = listOf("mage", "monk", "ranger", "aegis")
+        subset.permutations().forEach { definitions ->
             assertEquals(expected, engine.rankedIds(input, definitions))
         }
     }
@@ -153,18 +160,20 @@ class ClassRecommendationEngineTest {
     }
 
     @Test
-    fun `three class goldens are unchanged for each primary goal`() {
+    fun `seven class goldens hold for each primary goal`() {
+        // Promoting Assassin/Fighter/Ranger/Guardian shifts three goals onto the new classes:
+        // Endurance -> Ranger, Speed & agility -> Assassin, Sport performance -> Assassin.
         val dbOrder = defs.sortedBy { it.name }
         val expected =
             listOf(
                 PrimaryGoal.FAT_LOSS to "mage",
                 PrimaryGoal.MUSCLE_GAIN to "berserker",
                 PrimaryGoal.STRENGTH to "berserker",
-                PrimaryGoal.ENDURANCE to "mage",
-                PrimaryGoal.SPEED_AGILITY to "berserker",
+                PrimaryGoal.ENDURANCE to "ranger",
+                PrimaryGoal.SPEED_AGILITY to "assassin",
                 PrimaryGoal.MOBILITY to "monk",
                 PrimaryGoal.GENERAL_HEALTH to "mage",
-                PrimaryGoal.SPORT_PERFORMANCE to "berserker",
+                PrimaryGoal.SPORT_PERFORMANCE to "assassin",
                 PrimaryGoal.MAINTENANCE to "mage",
             )
         listOf(dbOrder, dbOrder.reversed()).forEach { definitions ->
@@ -181,21 +190,14 @@ class ClassRecommendationEngineTest {
 
     @Test
     fun `seven class maintenance tie recommends mage over guardian`() {
-        val newcomers =
-            listOf(
-                tieBreakDefinition(id = "assassin", name = "Assassin", tags = setOf(ActivityTags.EXPLOSIVE)),
-                tieBreakDefinition(id = "fighter", name = "Fighter", tags = setOf(ActivityTags.COMBAT)),
-                tieBreakDefinition(id = "ranger", name = "Ranger", tags = setOf(ActivityTags.HIGH_INTENSITY_CARDIO)),
-                tieBreakDefinition(id = "guardian", name = "Guardian", tags = setOf(ActivityTags.RECOVERY)),
-            )
-        val seven = newcomers + defs
         val input =
             ClassRecommendationInput(
                 goalTags = GoalAffinityMapping.goalTags(PrimaryGoal.MAINTENANCE),
                 goalKeywords = GoalAffinityMapping.goalKeywords(PrimaryGoal.MAINTENANCE),
             )
+        // Mage and Guardian both match RECOVERY; the awake starter wins the tie, then A→Z fills the rest.
         val expected = listOf("mage", "guardian", "berserker", "monk", "assassin", "fighter", "ranger")
-        listOf(seven, seven.sortedBy { it.name }, seven.reversed()).forEach { definitions ->
+        listOf(defs, defs.sortedBy { it.name }, defs.reversed()).forEach { definitions ->
             val ranked = engine.rankedIds(input, definitions)
             assertEquals(expected, ranked)
             val rec = engine.recommend(input, definitions)!!
@@ -208,11 +210,25 @@ class ClassRecommendationEngineTest {
     }
 
     @Test
+    fun `endurance recommends ranger over the mage once both exist`() {
+        val input =
+            ClassRecommendationInput(
+                goalTags = GoalAffinityMapping.goalTags(PrimaryGoal.ENDURANCE),
+                goalKeywords = GoalAffinityMapping.goalKeywords(PrimaryGoal.ENDURANCE),
+            )
+        val rec = engine.recommend(input, defs)!!
+        assertEquals("ranger", rec.recommended.classId)
+        // Ranger matches both endurance tags; the Mage trails as a close alternative.
+        assertTrue(rec.recommended.score > rec.alternatives.first { it.classId == "mage" }.score)
+    }
+
+    @Test
     fun `disabled definitions are excluded`() {
         val input = ClassRecommendationInput(goalTags = setOf(ActivityTags.RECOVERY))
         val mageDisabled = defs.map { if (it.id == "mage") it.copy(enabled = false) else it }
 
-        assertEquals("berserker", engine.recommend(input, mageDisabled)!!.recommended.classId)
+        // With the Mage disabled, Guardian is the only enabled class carrying the RECOVERY tag.
+        assertEquals("guardian", engine.recommend(input, mageDisabled)!!.recommended.classId)
         assertNull(engine.recommend(input, defs.map { it.copy(enabled = false) }))
     }
 }

@@ -79,7 +79,8 @@ class ClassSheetViewModel
                 buildProfileRepository.observe(userId),
                 combine(message, rankTier) { refusal, tier -> refusal to tier },
             ) { definitions, awakeIds, selection, snapshot, refusalAndTier ->
-                buildState(definitions, awakeIds, selection, snapshot, refusalAndTier.first, refusalAndTier.second)
+                buildState(definitions, awakeIds, selection, snapshot, refusalAndTier.second)
+                    .copy(message = refusalAndTier.first)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ClassSheetUiState())
 
         /**
@@ -121,7 +122,6 @@ class ClassSheetViewModel
             awakeIds: Set<String>,
             selection: PlayerClassSelection,
             snapshot: BuildProfileSnapshot?,
-            refusal: String?,
             tier: RankTier,
         ): ClassSheetUiState {
             val entries =
@@ -132,7 +132,6 @@ class ClassSheetViewModel
                 loading = false,
                 entries = sortEntries(entries),
                 equippedId = selection.primaryClassId,
-                message = refusal,
             )
         }
 

@@ -105,6 +105,23 @@ respecialization‑quest gate (the full flow is a later phase). Every change app
 `class_history` (previous selection closed, new one opened). **Switching never deletes
 earned Class XP or unique proficiency** — the ledgers are immutable and keyed by class.
 
+### Equipping from the Your Ascended class sheet (PR 7)
+
+The player equips an awake class from the **class sheet** on Your Ascended
+(`feature/ascended/classsheet/`). `ClassSheetViewModel` lists every enabled class once —
+equipped first, then awake (starters first, then by name), then Locked by coverage then name —
+and equipping writes **only** through `ClassRepository.setClasses(…, changeSource = MANUAL,
+selectionReason = "class_sheet")`, so every class's ledgers survive the switch. Awakening is
+re-checked at write time (`ClassAwakeningRepository.isAwake`), so a Locked class can never be
+equipped even if the row is stale; a Locked tap writes nothing and surfaces a refusal. Your
+Ascended stays presentation-only — the sheet owns the single write, guarded by
+`YourAscendedArchitectureTest`. Locked rows use `SigilState.Locked` (desaturated, 50% alpha), a
+"Locked" chip and two progress lines from the pure `LockedProgressFormatter` ("Coverage X% of 50%
+needed" + the defining-trait stage), state carried in the row's accessibility description, not by
+colour alone (D1, 2026-12-01). Before X5 routes Your Ascended in production, a **debug-only**
+`YourAscendedDebugActivity` ("Ascend · Your Ascended (debug)") hosts the production screen so
+testers can reach the sheet; it lives only in the debug source set (D-PR7-2, Option A).
+
 ## Awakening
 
 A class can be chosen once it is awake. Berserker, Monk, and Mage start awake because their

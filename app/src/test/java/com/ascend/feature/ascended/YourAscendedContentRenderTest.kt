@@ -1,5 +1,6 @@
 package com.ascend.feature.ascended
 
+import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -64,6 +65,7 @@ class YourAscendedContentRenderTest {
                         YourAscendedUiState(
                             loading = false,
                             figureClass = AscendedClass.BERSERKER,
+                            className = "Berserker",
                             bodyBase = BodyBase.MALE,
                             needsBodyBaseChoice = false,
                         ),
@@ -74,6 +76,7 @@ class YourAscendedContentRenderTest {
         compose.onNodeWithText("Berserker").assertIsDisplayed()
         compose.onNodeWithContentDescription("Berserker Male figure").assertExists()
         compose.onNodeWithText("Change base form").assertExists()
+        compose.onNodeWithText("Change class").assertExists()
     }
 
     @Test
@@ -114,5 +117,51 @@ class YourAscendedContentRenderTest {
             }
         }
         compose.onNodeWithContentDescription("Mage Male figure").assertExists()
+    }
+
+    @Test
+    fun `change class opens the class sheet`() {
+        compose.setContent {
+            AscendTheme(darkTheme = true) {
+                YourAscendedContent(
+                    state =
+                        YourAscendedUiState(
+                            loading = false,
+                            figureClass = AscendedClass.BERSERKER,
+                            className = "Berserker",
+                            bodyBase = BodyBase.MALE,
+                            needsBodyBaseChoice = false,
+                        ),
+                    onChooseBodyBase = {},
+                    classSheet = { Text("CLASS_SHEET_OPEN") },
+                )
+            }
+        }
+        compose.onNodeWithText("CLASS_SHEET_OPEN").assertDoesNotExist()
+        compose.onNodeWithText("Change class").performClick()
+        compose.onNodeWithText("CLASS_SHEET_OPEN").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a new class primary shows its name not unbound`() {
+        compose.setContent {
+            AscendTheme(darkTheme = true) {
+                YourAscendedContent(
+                    state =
+                        YourAscendedUiState(
+                            loading = false,
+                            // Guardian has no production figure yet (PR 8 / X3), so the figure stays neutral …
+                            figureClass = null,
+                            // … but the title must read the class name, not "Unbound".
+                            className = "Guardian",
+                            bodyBase = BodyBase.MALE,
+                            needsBodyBaseChoice = false,
+                        ),
+                    onChooseBodyBase = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Guardian").assertIsDisplayed()
+        compose.onNodeWithText("Unbound").assertDoesNotExist()
     }
 }

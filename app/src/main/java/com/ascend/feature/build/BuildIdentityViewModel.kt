@@ -9,6 +9,7 @@ import com.ascend.core.domain.build.BuildProfileRepository
 import com.ascend.core.domain.build.CharacteristicScore
 import com.ascend.core.domain.build.ClassAffinity
 import com.ascend.core.domain.build.RefreshBuildProfileUseCase
+import com.ascend.core.domain.classes.ClassAwakeningRepository
 import com.ascend.core.domain.repository.ClassRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,6 +28,8 @@ data class BuildIdentityUiState(
     /** The player's currently-bound class and its affinity — shown beside the ranking, never inside it. */
     val currentClass: ClassAffinity? = null,
     val currentClassName: String? = null,
+    /** Class ids permanently awake for this player — starters plus any class that has awakened. */
+    val awakeClassIds: Set<String> = emptySet(),
 )
 
 /**
@@ -41,6 +44,7 @@ class BuildIdentityViewModel
     constructor(
         repository: BuildProfileRepository,
         classRepository: ClassRepository,
+        awakeningRepository: ClassAwakeningRepository,
         private val refreshBuildProfile: RefreshBuildProfileUseCase,
     ) : ViewModel() {
         private val userId = LOCAL_USER_ID
@@ -49,7 +53,8 @@ class BuildIdentityViewModel
             combine(
                 repository.observe(userId),
                 classRepository.observeSelection(userId),
-            ) { snapshot, selection ->
+                awakeningRepository.observe(userId),
+            ) { snapshot, selection, awakeIds ->
                 if (snapshot == null) {
                     BuildIdentityUiState(loading = true)
                 } else {
@@ -62,6 +67,7 @@ class BuildIdentityViewModel
                         dominant = snapshot.affinities.dominant,
                         currentClass = currentClass,
                         currentClassName = currentClass?.buildClass?.displayName ?: selection.primaryClassId?.let(::displayNameFor),
+                        awakeClassIds = awakeIds,
                     )
                 }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), BuildIdentityUiState())

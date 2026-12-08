@@ -30,11 +30,11 @@ class ClassBuildSignaturesTest {
     }
 
     @Test
-    fun `only berserker, monk and mage are active`() {
-        assertEquals(
-            setOf(BuildClass.BERSERKER, BuildClass.MONK, BuildClass.MAGE),
-            BuildClass.entries.filter { it.active }.toSet(),
-        )
+    fun `every build class maps to exactly one signature`() {
+        // Awakening, not the build vocabulary, decides whether a class is usable, so BuildClass has no
+        // `active` flag — every one of the seven is a real class with a signature.
+        assertEquals(BuildClass.entries.size, ClassBuildSignatures.ALL.size)
+        BuildClass.entries.forEach { assertNotNull("${it.id} needs a signature", ClassBuildSignatures.of(it)) }
     }
 
     @Test

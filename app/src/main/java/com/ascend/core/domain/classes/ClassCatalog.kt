@@ -130,6 +130,8 @@ object ClassCatalog {
             startsAwake = true,
         )
 
+    // Option B attribute multipliers are approved balancing data, not inline constants.
+    @Suppress("MagicNumber")
     val ASSASSIN =
         ClassDefinition(
             id = "assassin",
@@ -139,7 +141,14 @@ object ClassCatalog {
                 "Speed and precision — explosive bursts, sharp footwork, and striking at the decisive moment.",
             fitnessIdentity = "Fast, explosive, and precise",
             favoredWorkoutCategories =
-                listOf("Sprint intervals", "Boxing", "Agility drills", "Footwork", "Reaction work", "Explosive calisthenics"),
+                listOf(
+                    "Sprint intervals",
+                    "Boxing",
+                    "Agility drills",
+                    "Footwork",
+                    "Reaction work",
+                    "Explosive calisthenics",
+                ),
             favoredTags = setOf(ActivityTags.EXPLOSIVE, ActivityTags.HIGH_INTENSITY_CARDIO, ActivityTags.COMBAT),
             primaryAttributes = listOf(AttributeType.AGILITY),
             secondaryAttributes = listOf(AttributeType.DISCIPLINE),
@@ -167,6 +176,7 @@ object ClassCatalog {
             startsAwake = false,
         )
 
+    @Suppress("MagicNumber")
     val FIGHTER =
         ClassDefinition(
             id = "fighter",
@@ -217,6 +227,7 @@ object ClassCatalog {
             startsAwake = false,
         )
 
+    @Suppress("MagicNumber")
     val RANGER =
         ClassDefinition(
             id = "ranger",
@@ -234,7 +245,8 @@ object ClassCatalog {
                     "Coordination",
                     "Steady-state endurance",
                 ),
-            favoredTags = setOf(ActivityTags.STEADY_STATE_CARDIO, ActivityTags.MUSCULAR_ENDURANCE, ActivityTags.BALANCE),
+            favoredTags =
+                setOf(ActivityTags.STEADY_STATE_CARDIO, ActivityTags.MUSCULAR_ENDURANCE, ActivityTags.BALANCE),
             primaryAttributes = listOf(AttributeType.ENDURANCE),
             secondaryAttributes = listOf(AttributeType.AGILITY),
             attributeMultipliers =
@@ -261,6 +273,7 @@ object ClassCatalog {
             startsAwake = false,
         )
 
+    @Suppress("MagicNumber")
     val GUARDIAN =
         ClassDefinition(
             id = "guardian",
@@ -279,7 +292,12 @@ object ClassCatalog {
                     "Injury-conscious substitutions",
                 ),
             favoredTags =
-                setOf(ActivityTags.HEAVY_STRENGTH, ActivityTags.MUSCULAR_ENDURANCE, ActivityTags.RECOVERY, ActivityTags.BALANCE),
+                setOf(
+                    ActivityTags.HEAVY_STRENGTH,
+                    ActivityTags.MUSCULAR_ENDURANCE,
+                    ActivityTags.RECOVERY,
+                    ActivityTags.BALANCE,
+                ),
             primaryAttributes = listOf(AttributeType.STRENGTH),
             secondaryAttributes = listOf(AttributeType.RECOVERY, AttributeType.ENDURANCE),
             attributeMultipliers =

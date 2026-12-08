@@ -15,9 +15,7 @@ data class ClassAffinity(
     val confidence: Double,
     /** True only when the class may be presented as a dominant/strongest affinity (coverage gate + defining characteristic OK). */
     val dominantEligible: Boolean,
-) {
-    val active: Boolean get() = buildClass.active
-}
+)
 
 /**
  * The full read-only affinity result: every class ranked by resemblance, plus the single [dominant]

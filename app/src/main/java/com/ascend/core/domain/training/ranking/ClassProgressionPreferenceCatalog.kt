@@ -119,7 +119,8 @@ object ClassProgressionPreferenceCatalog {
                     ProgressionDimension.CARDIO_PACE,
                     ProgressionDimension.REPS,
                 ),
-            favoredTags = setOf(ActivityTags.STEADY_STATE_CARDIO, ActivityTags.MUSCULAR_ENDURANCE, ActivityTags.BALANCE),
+            favoredTags =
+                setOf(ActivityTags.STEADY_STATE_CARDIO, ActivityTags.MUSCULAR_ENDURANCE, ActivityTags.BALANCE),
             rewardModifier = 1.0,
         )
 
@@ -137,7 +138,12 @@ object ClassProgressionPreferenceCatalog {
                 ),
             discouragedRecommendationTypes = setOf(ProgressionRecommendationType.REDUCE_REST),
             favoredTags =
-                setOf(ActivityTags.HEAVY_STRENGTH, ActivityTags.MUSCULAR_ENDURANCE, ActivityTags.RECOVERY, ActivityTags.BALANCE),
+                setOf(
+                    ActivityTags.HEAVY_STRENGTH,
+                    ActivityTags.MUSCULAR_ENDURANCE,
+                    ActivityTags.RECOVERY,
+                    ActivityTags.BALANCE,
+                ),
             rewardModifier = 1.0,
         )
 

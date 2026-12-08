@@ -59,7 +59,7 @@
     <ID>FunctionNaming:BuildIdentityScreen.kt$@Composable fun BuildIdentityScreen( onBack: () -&gt; Unit = {}, viewModel: BuildIdentityViewModel = hiltViewModel(), )</ID>
     <ID>FunctionNaming:BuildIdentityScreen.kt$@Composable private fun Bar( fraction: Float, muted: Boolean, )</ID>
     <ID>FunctionNaming:BuildIdentityScreen.kt$@Composable private fun CharacteristicRow(score: CharacteristicScore)</ID>
-    <ID>FunctionNaming:BuildIdentityScreen.kt$@Composable private fun ClassAffinityRow( affinity: ClassAffinity, isDominant: Boolean, )</ID>
+    <ID>FunctionNaming:BuildIdentityScreen.kt$@Composable private fun ClassAffinityRow( affinity: ClassAffinity, isDominant: Boolean, awake: Boolean, )</ID>
     <ID>FunctionNaming:BuildIdentityScreen.kt$@Composable private fun CurrentClassChip( name: String, affinity: ClassAffinity?, )</ID>
     <ID>FunctionNaming:BuildIdentityScreen.kt$@Composable private fun SectionLabel(text: String)</ID>
     <ID>FunctionNaming:Buttons.kt$@Composable fun PrimaryActionButton( text: String, onClick: () -&gt; Unit, modifier: Modifier = Modifier, enabled: Boolean = true, )</ID>
@@ -111,14 +111,14 @@
     <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable fun ClassAffinityStep( draft: OnboardingDraft, affinity: ClassAffinityResult?, definitions: List&lt;ClassDefinition&gt;, selectable: Set&lt;String&gt; = definitions.map { it.id }.toSet(), onSelectClass: (String) -&gt; Unit, )</ID>
     <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun Badge( text: String, muted: Boolean = false, )</ID>
     <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun ClassCard( def: ClassDefinition, recommended: Boolean, selected: Boolean, score: Double, maxScore: Double, rationale: String?, selectable: Boolean, onSelect: () -&gt; Unit, onDetails: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun ClassCardFooter( selectable: Boolean, selected: Boolean, onDetails: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun ClassCardHeader( name: String, selected: Boolean, recommended: Boolean, selectable: Boolean, )</ID>
     <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun ClassDetailsDialog( def: ClassDefinition, onDismiss: () -&gt; Unit, )</ID>
     <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun DetailParagraph(text: String)</ID>
     <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun DetailSection( label: String, value: String, )</ID>
     <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun DetailsScaffold( title: String, subtitle: String, onDismiss: () -&gt; Unit, content: @Composable () -&gt; Unit, )</ID>
     <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun LabelledLine( label: String, value: String, valueAccent: Boolean = false, muted: Boolean = false, )</ID>
     <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun MatchIndicator( score: Double, maxScore: Double, )</ID>
-    <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun PreviewClassCard( preview: PreviewClass, onDetails: () -&gt; Unit, )</ID>
-    <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun PreviewDetailsDialog( preview: PreviewClass, onDismiss: () -&gt; Unit, )</ID>
     <ID>FunctionNaming:OnboardingComponents.kt$@Composable fun CenteredMessage( title: String, body: String, modifier: Modifier = Modifier, content: @Composable () -&gt; Unit = {}, )</ID>
     <ID>FunctionNaming:OnboardingComponents.kt$@Composable fun FieldBlock( label: String, content: @Composable () -&gt; Unit, )</ID>
     <ID>FunctionNaming:OnboardingComponents.kt$@Composable fun OnboardingHint(text: String)</ID>
@@ -1064,7 +1064,6 @@
     <ID>MaxLineLength:BuildIdentityScreen.kt$Row</ID>
     <ID>MaxLineLength:BuildIdentityScreen.kt$Text("What your recent training resembles", color = INK, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)</ID>
     <ID>MaxLineLength:BuildIdentityScreen.kt$private fun titleCase(characteristic: BuildCharacteristic): String</ID>
-    <ID>MaxLineLength:BuildIdentityScreen.kt$state.affinities.forEach { ClassAffinityRow(it, isDominant = it.buildClass == state.dominant?.buildClass) }</ID>
     <ID>MaxLineLength:BuildIdentityViewModel.kt$BuildIdentityViewModel$currentClassName = currentClass?.buildClass?.displayName ?: selection.primaryClassId?.let(::displayNameFor)</ID>
     <ID>MaxLineLength:BuildIdentityViewModel.kt$BuildIdentityViewModel$val currentClass = selection.primaryClassId?.let { id -&gt; ranked.firstOrNull { it.buildClass.id == id } }</ID>
     <ID>MaxLineLength:BuildProfileRepositoryImpl.kt$BuildProfileRepositoryImpl$CharacteristicDto(it.characteristic.name, it.score, it.state.name, it.trend.name, it.confidence)</ID>
@@ -1237,9 +1236,6 @@
     <ID>MaxLineLength:MpEvidenceResolverTest.kt$MpEvidenceResolverTest$listOf(ev(TrainingDurationSource.ASCEND_WORKOUT, 30), ev(TrainingDurationSource.ASCEND_CARDIO, 20, startMin = 200))</ID>
     <ID>MaxLineLength:MulticlassRewardCalculator.kt$MulticlassRewardCalculator$val primary = contribution(primaryDef, ClassSlot.PRIMARY, allocation = 1.0, activityTags, basePlayerXp, baseMagnitude)</ID>
     <ID>MaxLineLength:OnboardingClassCardRenderTest.kt$OnboardingClassCardRenderTest$favoredTags = setOf(com.ascend.core.model.ActivityTags.AQUATIC, com.ascend.core.model.ActivityTags.STEADY_STATE_CARDIO)</ID>
-    <ID>MaxLineLength:OnboardingClassSelection.kt$Icon(Icons.Filled.Check, contentDescription = null, tint = OnboardingPalette.accent, modifier = Modifier.size(18.dp))</ID>
-    <ID>MaxLineLength:OnboardingClassSelection.kt$Text("In development — previewed here, not yet selectable.", color = OnboardingPalette.textMuted, fontSize = 13.sp)</ID>
-    <ID>MaxLineLength:OnboardingClassSelection.kt$Text("Paths Yet to Awaken", color = OnboardingPalette.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)</ID>
     <ID>MaxLineLength:OnboardingClassSelection.kt$Text("Why this was recommended", color = OnboardingPalette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)</ID>
     <ID>MaxLineLength:OnboardingClassSelection.kt$TextButton(onClick = onDismiss) { Text("Close", color = OnboardingPalette.accent, fontWeight = FontWeight.SemiBold) }</ID>
     <ID>MaxLineLength:OnboardingComponents.kt$Box</ID>
@@ -1331,9 +1327,6 @@
     <ID>MaxLineLength:PlayerDao.kt$PlayerDao$@Query("UPDATE user_profile SET onboardingCompleted = 1, onboardingVersion = :version, updatedAt = :updatedAt WHERE id = :userId")</ID>
     <ID>MaxLineLength:PlayerRepositoryImpl.kt$PlayerRepositoryImpl$override fun observeStats(userId: String): Flow&lt;PlayerStats?&gt;</ID>
     <ID>MaxLineLength:PlayerRepositoryImpl.kt$PlayerRepositoryImpl$override suspend fun weightUnit(userId: String): WeightUnit</ID>
-    <ID>MaxLineLength:PreviewClassCatalog.kt$PreviewClassCatalog$favoredTags = setOf(ActivityTags.HEAVY_STRENGTH, ActivityTags.MUSCULAR_ENDURANCE, ActivityTags.RECOVERY, ActivityTags.BALANCE)</ID>
-    <ID>MaxLineLength:PreviewClassCatalog.kt$PreviewClassCatalog$favoredTags = setOf(ActivityTags.STEADY_STATE_CARDIO, ActivityTags.MUSCULAR_ENDURANCE, ActivityTags.BALANCE)</ID>
-    <ID>MaxLineLength:PreviewClassCatalog.kt$PreviewClassCatalog$primaryStyles = listOf("Sprint intervals", "Boxing", "Agility drills", "Footwork", "Reaction work", "Explosive calisthenics")</ID>
     <ID>MaxLineLength:ProductionStatusDataTest.kt$ProductionStatusDataTest$assertTrue("real attribute growth is reflected", source.observeStats().first().asMap.getValue(AttributeType.STRENGTH) &gt;= 12L)</ID>
     <ID>MaxLineLength:ProductionStatusDataTest.kt$ProductionStatusDataTest$db.playerDao().upsertProfile(UserProfileEntity(id = userId, displayName = "Kaiden", createdAt = 0, updatedAt = 0))</ID>
     <ID>MaxLineLength:ProductionStatusDataTest.kt$ProductionStatusDataTest$db.playerDao().upsertProgress(com.ascend.core.database.entity.PlayerProgressEntity(userId = userId, updatedAt = 0))</ID>

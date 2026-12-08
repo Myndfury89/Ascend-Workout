@@ -51,6 +51,22 @@ class ClassCatalogCompletenessTest {
     }
 
     @Test
+    fun `every class uses the approved favored and neutral class-xp multipliers (T1-CAT-08)`() {
+        selectable.forEach {
+            assertEquals("${it.id} favored class-xp", 1.30, it.favoredClassXpMultiplier, 1e-9)
+            assertEquals("${it.id} neutral class-xp", 0.75, it.neutralClassXpMultiplier, 1e-9)
+        }
+    }
+
+    @Test
+    fun `the catalog holds exactly the seven approved class ids`() {
+        assertEquals(
+            listOf("berserker", "monk", "mage", "assassin", "fighter", "ranger", "guardian"),
+            selectable.map { it.id },
+        )
+    }
+
+    @Test
     fun `the three starter classes start awake`() {
         val awake = selectable.filter { it.startsAwake }.map { it.id }.toSet()
         assertEquals(setOf("berserker", "monk", "mage"), awake)

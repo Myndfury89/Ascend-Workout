@@ -101,13 +101,26 @@ class ClassAwakeningObserverTest {
             assertEquals(1, harness.classes.definitionCalls)
             assertEquals(setOf("berserker"), harness.awakenings.storedIds(LOCAL_USER_ID))
         }
+
+    @Test
+    fun `start seeds missing definitions once`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val harness = Harness(backgroundScope)
+            harness.observer.start()
+            advanceUntilIdle()
+            // Seeding runs at app start before any snapshot arrives, so an existing install gains new rows.
+            assertEquals(1, harness.classes.seedCalls)
+            harness.observer.start()
+            advanceUntilIdle()
+            assertEquals(1, harness.classes.seedCalls)
+        }
 }
 
 private class Harness(scope: CoroutineScope) {
     val profiles = ScriptedBuildProfiles()
     val classes = CountingClassRepository()
     val awakenings = MemoryAwakeningRepository()
-    val observer = ClassAwakeningObserver(profiles, EvaluateClassAwakeningUseCase(classes, awakenings), scope)
+    val observer = ClassAwakeningObserver(classes, profiles, EvaluateClassAwakeningUseCase(classes, awakenings), scope)
 
     fun emit(snapshot: BuildProfileSnapshot) {
         profiles.snapshots.value = snapshot
@@ -159,6 +172,7 @@ private class ScriptedBuildProfiles : BuildProfileRepository {
 
 private class CountingClassRepository : ClassRepository {
     var definitionCalls: Int = 0
+    var seedCalls: Int = 0
     var failFirstDefinitions: Boolean = false
 
     override suspend fun definitions(): List<ClassDefinition> {
@@ -167,7 +181,9 @@ private class CountingClassRepository : ClassRepository {
         return ClassCatalog.ALL
     }
 
-    override suspend fun seedDefinitions() = error("unused")
+    override suspend fun seedDefinitions() {
+        seedCalls++
+    }
 
     override fun observeDefinitions(): Flow<List<ClassDefinition>> = error("unused")
 

@@ -31,7 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Render tests for the rich class-selection cards + the "Paths Yet to Awaken" preview. */
+/** Render tests for the rich class-selection cards, including the Locked state for non-selectable classes. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], manifest = Config.NONE)
@@ -47,13 +47,23 @@ class OnboardingClassCardRenderTest {
             secondaryGoals = listOf(PrimaryGoal.MUSCLE_GAIN),
             activityPreferences = setOf(ActivityPreference.WEIGHTLIFTING),
         )
+    private val sportAssessment =
+        InitialAssessment(
+            userId = "u1",
+            primaryGoal = PrimaryGoal.SPORT_PERFORMANCE,
+        )
+
+    /** Only the three starters are selectable by default, mirroring a fresh install before awakening. */
+    private val startersOnly = setOf("berserker", "monk", "mage")
 
     private fun content(
         selected: String?,
         definitions: List<ClassDefinition> = ClassCatalog.ALL,
+        assessment: InitialAssessment = strengthAssessment,
+        selectable: Set<String> = definitions.map { it.id }.toSet(),
         onSelect: (String) -> Unit = {},
     ) {
-        val affinity = assessor.assess(strengthAssessment, ClassCatalog.ALL)
+        val affinity = assessor.assess(assessment, ClassCatalog.ALL)
         compose.setContent {
             AscendTheme {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -61,6 +71,7 @@ class OnboardingClassCardRenderTest {
                         draft = OnboardingDraft(selectedClassId = selected),
                         affinity = affinity,
                         definitions = definitions,
+                        selectable = selectable,
                         onSelectClass = onSelect,
                     )
                 }
@@ -104,20 +115,37 @@ class OnboardingClassCardRenderTest {
     }
 
     @Test
-    fun `the preview section is shown and clearly unavailable`() {
-        content(selected = null)
-        compose.onNodeWithText("Paths Yet to Awaken").assertExists()
-        compose.onNodeWithText("Assassin").assertExists()
-        compose.onAllNodesWithText("Coming later").onFirst().assertExists()
-        compose.onNodeWithContentDescription("Assassin, coming later, not selectable").assertExists()
+    fun `all seven classes render through the same cards`() {
+        content(selected = null, selectable = startersOnly)
+        listOf("Berserker", "Monk", "Mage", "Assassin", "Fighter", "Ranger", "Guardian").forEach {
+            compose.onNodeWithText(it).performScrollTo().assertExists()
+        }
     }
 
     @Test
-    fun `tapping a preview class never selects it`() {
+    fun `a locked class is announced as locked and cannot be selected`() {
         val picks = mutableListOf<String>()
-        content(selected = null, onSelect = { picks += it })
-        compose.onNodeWithContentDescription("Assassin, coming later, not selectable").performClick()
-        assertFalse("a preview must never become a selection", picks.contains("assassin"))
+        content(selected = null, selectable = startersOnly, onSelect = { picks += it })
+        // Assassin is neither awake nor the recommendation for a strength goal, so it is Locked.
+        val locked = compose.onNodeWithContentDescription("Assassin class, locked", substring = true)
+        locked.performScrollTo().assertExists()
+        compose.onAllNodesWithText("Locked — awaken through training.", substring = true).onFirst().assertExists()
+        locked.performClick()
+        assertFalse("a locked class must never become a selection", picks.contains("assassin"))
+    }
+
+    @Test
+    fun `a recommended new class is selectable`() {
+        val picks = mutableListOf<String>()
+        // Sport performance recommends the Assassin, so it is selectable even before it is awake.
+        content(
+            selected = null,
+            assessment = sportAssessment,
+            selectable = startersOnly + "assassin",
+            onSelect = { picks += it },
+        )
+        compose.onNodeWithContentDescription("Assassin class", substring = true).performScrollTo().performClick()
+        assertTrue("recommended new class is selectable by tap", picks.contains("assassin"))
     }
 
     @Test

@@ -88,7 +88,13 @@ fun BuildIdentityContent(
 
                 Spacer(Modifier.height(22.dp))
                 SectionLabel("Your strongest affinities")
-                state.affinities.forEach { ClassAffinityRow(it, isDominant = it.buildClass == state.dominant?.buildClass) }
+                state.affinities.forEach {
+                    ClassAffinityRow(
+                        it,
+                        isDominant = it.buildClass == state.dominant?.buildClass,
+                        awake = it.buildClass.id in state.awakeClassIds,
+                    )
+                }
                 Spacer(Modifier.height(28.dp))
             }
         }
@@ -154,6 +160,7 @@ private fun Bar(
 private fun ClassAffinityRow(
     affinity: ClassAffinity,
     isDominant: Boolean,
+    awake: Boolean,
 ) {
     val bg = if (isDominant) PANEL else Color.Transparent
     Column(
@@ -162,7 +169,7 @@ private fun ClassAffinityRow(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Text(affinity.buildClass.displayName, color = INK, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                if (!affinity.active) {
+                if (!awake) {
                     Text("Potential · Yet to Awaken", color = FAINT, fontSize = 11.sp)
                 }
             }

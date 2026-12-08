@@ -99,7 +99,8 @@ class ClassSeedInsertMissingTest {
             classes.seedDefinitions()
 
             assertEquals(before, db.classDao().getDefinitions())
-            assertEquals(4, db.classDao().countDefinitions())
+            // Seven seeded catalog rows (berserker edited in place) plus one custom row.
+            assertEquals(ClassCatalog.ALL.size + 1, db.classDao().countDefinitions())
             assertNoDuplicateIds(db.classDao().getDefinitions())
             assertPlayerProgressUntouched(progress)
             assertEquals("Custom Berserker", classes.definition("berserker")!!.name)
@@ -153,10 +154,10 @@ class ClassSeedInsertMissingTest {
             assertEquals("Edited Monk", classes.definition("monk")!!.name)
             assertEquals(9.9, classes.definition("monk")!!.favoredClassXpMultiplier, 0.0)
             assertEquals(
-                setOf("berserker", "monk", "mage", "custom-path"),
+                ClassCatalog.ALL.map { it.id }.toSet() + "custom-path",
                 classes.definitions().map { it.id }.toSet(),
             )
-            assertEquals(4, db.classDao().countDefinitions())
+            assertEquals(ClassCatalog.ALL.size + 1, db.classDao().countDefinitions())
             assertNoDuplicateIds(db.classDao().getDefinitions())
             assertPlayerProgressUntouched(progress)
 

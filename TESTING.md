@@ -31,15 +31,19 @@ Run everything:
 
 **Class system (pure + Robolectric):**
 - `ClassProgressionCalculatorTest` — tag affinity, class‑XP interpolation, attribute reshaping (no invented attributes, zero stays zero), unique proficiency (favored vs zero)
-- `ClassRecommendationEngineTest` — plain‑language goals → explainable, non‑locking recommendation (Berserker / Monk / Magician); score ties break by the starter flag, then name, then id
+- `ClassCatalogSevenClassTest` — the seven-class catalog: ids/order, approved titles, favored tags/styles frozen against the retired preview, each class's peak multiplier is a primary, the four new classes stay Locked, the three starters are unchanged, every definition maps to a BuildClass + signature, and the Assassin accent is `nightshade`
+- `OptionBMultiplierTest` — the four promoted classes carry the exact Option B multipliers across all twenty attributes; Option A values are rejected
+- `ClassProgressionPreferenceSevenClassTest` — every seeded class has a preference row with the approved favored dimensions; only Guardian discourages reduce-rest
+- `ClassRecommendationEngineTest` — plain‑language goals → explainable, non‑locking recommendation; score ties break by the starter flag, then name, then id; seven-class goldens (Endurance → Ranger, Speed & agility / Sport performance → Assassin, Maintenance ties to Mage over Guardian)
 - `EvaluateClassAwakeningUseCaseTest` — a defined dominant-eligible class awakens permanently (several at once, idempotent, never revoked); below-gate, defining-trait, undefined, disabled, and already-awake classes do not; no XP, proficiency, or selection writes; evidence stores coverage, the coverage gate, and the defining trait
-- `ClassAwakeningObserverTest` — a new Build snapshot is evaluated once per `computedAt`; upstream and evaluator failures are swallowed; `start` is idempotent
+- `ClassAwakeningObserverTest` — a new Build snapshot is evaluated once per `computedAt`; upstream and evaluator failures are swallowed; `start` seeds missing definitions once and is idempotent
 - `OnboardingClassSelectabilityTest` — starters and the current recommendation are selectable; a locked non-recommended class is not; an id with no definition is not
 - `OnboardingViewModelTest` — picking the recommended non-starter records `ONBOARDING_RECOMMENDATION` and saves it; picking a starter does not awaken an unpicked recommendation; a non-selectable id is not saved; changing answers resets a stale locked pick
 - `ClassRepositoryTest` — DB seed loads + round‑trips, class switch records history and **preserves earned Class XP**, class progress derivation
 - `ClassSeedInsertMissingTest` — an existing install keeps edited and custom class rows, gains only missing catalog classes, leaves selection and Class XP / proficiency untouched, and treats a repeat seed as a no‑op
 - `ExerciseSeedInsertMissingTest` — missing catalog exercises are inserted; edited built‑ins and user‑created exercises stay as stored; a repeat seed does not duplicate rows
 - `ClassRewardFlowTest` — Monk vs Berserker vs Magician on real workouts: **class‑neutral Player XP**, class‑shaped attributes/Class XP/unique proficiency, secondary 50% allocation, non‑favored nonzero Class XP, idempotency, and event enqueue
+- `NewClassRewardFlowTest` — Assassin / Fighter / Ranger / Guardian on a real push‑up workout: Option B attribute scaling (Strength/Discipline goldens), **class‑neutral Player XP** matching a starter, and a Class XP line per class
 
 **Daily Quests — customizable targets + interval scheduling (pure + Robolectric):**
 - `QuestTargetValidatorTest` / `CreateQuestFromTemplateFlowTest` — range validation, high‑target confirmation, create‑from‑template, recurring, save‑custom, reduce/increase target after progress, seed loads

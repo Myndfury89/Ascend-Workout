@@ -20,13 +20,24 @@ behavior (the 200‑push‑up acceptance test still passes unchanged).
 
 ## Data‑driven, seed‑configured
 
-- **Classes** are seeded from `ClassCatalog` (Berserker, Monk, Magician — the single
-  tunable source of balancing defaults) into a DB `class_definition` table. Seeding
-  inserts catalog ids that are missing and leaves existing rows — including edits —
-  untouched, so definitions stay independent of player progression. The engine reads a
-  `ClassDefinition`; it never branches on a class id. Further classes (Assassin,
-  Fighter, Tidewalker, Ranger, Guardian) can be added as seed rows without touching
-  calculation logic.
+- **Classes** are seeded from `ClassCatalog` — the single tunable source of balancing
+  defaults — into a DB `class_definition` table. As of Pathways PR 5 there are **seven**
+  seeded classes: the three starters **Berserker, Monk, Mage** (`startsAwake = true`) plus
+  **Assassin, Fighter, Ranger, Guardian** (`startsAwake = false`). Seeding inserts catalog
+  ids that are missing and leaves existing rows — including edits — untouched, so
+  definitions stay independent of player progression. The engine reads a `ClassDefinition`;
+  it never branches on a class id, so further classes can be added as seed rows without
+  touching calculation logic.
+- **Awakening gates usability, not the catalog.** Every class is a real definition, but a
+  non-starter is **Locked** until a permanent per-user awakening row is recorded — earned
+  from Build affinity (`EvaluateClassAwakeningUseCase`) or an onboarding recommendation. The
+  definitions are seeded once at app start (`ClassAwakeningObserver.start`), so an existing
+  install gains the four new rows without overwriting edits or progression.
+- The four promoted classes use the approved **Option B** attribute multipliers
+  (STR/END/AGI/DIS/REC): Assassin `0.85/0.85/1.50/1.30/0.70`, Fighter `1.35/1.30/1.20/0.85/0.75`,
+  Ranger `0.75/1.45/1.30/0.95/0.80`, Guardian `1.40/1.25/0.70/1.15/1.35`. Their unique
+  proficiencies are Precision, Combat Rhythm, Pursuit and Fortitude; Class XP favored/neutral
+  stays `1.30 / 0.75` for every class.
 - **Affinity** is computed from **activity tags** (`BODYWEIGHT`, `HEAVY_STRENGTH`,
   `STEADY_STATE_CARDIO`, …) carried on each exercise — tag overlap, not
   class‑specific conditionals. New classes/activities need zero engine changes.

@@ -183,7 +183,12 @@ private fun StatusChip(entry: ClassSheetEntry) {
             entry.awake -> "Awake"
             else -> "Locked"
         }
-    val color = if (entry.equipped) ACCENT else if (entry.awake) INK else FAINT
+    val color =
+        when {
+            entry.equipped -> ACCENT
+            entry.awake -> INK
+            else -> FAINT
+        }
     Text(
         label,
         color = color,

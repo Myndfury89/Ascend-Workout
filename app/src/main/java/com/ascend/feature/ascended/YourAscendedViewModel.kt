@@ -19,6 +19,8 @@ import javax.inject.Inject
 data class YourAscendedUiState(
     val loading: Boolean = true,
     val figureClass: AscendedClass? = null,
+    /** The player's current primary class name, shown as the page title. Null when unbound. */
+    val className: String? = null,
     val bodyBase: BodyBase? = null,
     val needsBodyBaseChoice: Boolean = false,
     val reducedMotion: Boolean = false,
@@ -35,7 +37,7 @@ class YourAscendedViewModel
     @Inject
     constructor(
         private val playerRepository: PlayerRepository,
-        classRepository: ClassRepository,
+        private val classRepository: ClassRepository,
     ) : ViewModel() {
         private val userId = LOCAL_USER_ID
 
@@ -45,9 +47,12 @@ class YourAscendedViewModel
                 playerRepository.observeAvatarBodyBase(userId),
             ) { selection, bodyBaseToken ->
                 val bodyBase = bodyBaseToken?.let { token -> runCatching { BodyBase.valueOf(token) }.getOrNull() }
+                // Read-only name lookup: the definition is DB-seeded data, not a progression mutator.
+                val className = classRepository.definition(selection.primaryClassId)?.name
                 YourAscendedUiState(
                     loading = false,
                     figureClass = productionAvatarClassOf(selection.primaryClassId),
+                    className = className,
                     bodyBase = bodyBase,
                     needsBodyBaseChoice = bodyBase == null,
                     reducedMotion = false,

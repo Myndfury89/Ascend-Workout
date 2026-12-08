@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.ascend.core.designsystem.theme.AscendTheme
 import com.ascend.feature.ascended.model.AscendedClass
 import com.ascend.feature.ascended.model.BodyBase
@@ -138,7 +139,7 @@ class YourAscendedContentRenderTest {
             }
         }
         compose.onNodeWithText("CLASS_SHEET_OPEN").assertDoesNotExist()
-        compose.onNodeWithText("Change class").performClick()
+        compose.onNodeWithText("Change class").performScrollTo().performClick()
         compose.onNodeWithText("CLASS_SHEET_OPEN").assertIsDisplayed()
     }
 

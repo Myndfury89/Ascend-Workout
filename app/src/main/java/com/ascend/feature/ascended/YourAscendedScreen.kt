@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ascend.feature.ascended.classsheet.ClassSheet
 import com.ascend.feature.ascended.model.BodyBase
 import com.ascend.feature.ascended.presentation.AscendedStatusField
 
@@ -51,16 +52,23 @@ private val ACCENT = Color(0xFFA88BFF)
 @Composable
 fun YourAscendedScreen(viewModel: YourAscendedViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    YourAscendedContent(state = state, onChooseBodyBase = viewModel::chooseBodyBase)
+    YourAscendedContent(
+        state = state,
+        onChooseBodyBase = viewModel::chooseBodyBase,
+        classSheet = { onDismiss -> ClassSheet(onDismiss = onDismiss) },
+    )
 }
 
+@Suppress("FunctionNaming") // Compose convention; signature changed so it left the detekt baseline.
 @Composable
 fun YourAscendedContent(
     state: YourAscendedUiState,
     onChooseBodyBase: (BodyBase) -> Unit,
     modifier: Modifier = Modifier,
+    classSheet: @Composable (onDismiss: () -> Unit) -> Unit = {},
 ) {
     var reChoose by remember { mutableStateOf(false) }
+    var showClassSheet by remember { mutableStateOf(false) }
     Box(modifier.fillMaxSize().background(BG), contentAlignment = Alignment.Center) {
         when {
             state.loading -> CircularProgressIndicator(color = ACCENT)
@@ -75,15 +83,21 @@ fun YourAscendedContent(
                 AscendedContent(
                     state = state,
                     onChangeBaseForm = { reChoose = true },
+                    onChangeClass = { showClassSheet = true },
                 )
         }
     }
+    if (showClassSheet) {
+        classSheet { showClassSheet = false }
+    }
 }
 
+@Suppress("FunctionNaming") // Compose convention; signature changed so it left the detekt baseline.
 @Composable
 private fun AscendedContent(
     state: YourAscendedUiState,
     onChangeBaseForm: () -> Unit,
+    onChangeClass: () -> Unit,
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 24.dp),
@@ -91,7 +105,7 @@ private fun AscendedContent(
     ) {
         Text("YOUR ASCENDED", color = MUTED, fontSize = 12.sp, letterSpacing = 4.sp)
         Spacer(Modifier.height(6.dp))
-        Text(state.figureClass?.displayName ?: "Unbound", color = INK, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+        Text(state.className ?: "Unbound", color = INK, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(2.dp))
         Text(state.bodyBase?.label ?: "", color = ACCENT, fontSize = 13.sp)
         Spacer(Modifier.height(12.dp))
@@ -102,8 +116,13 @@ private fun AscendedContent(
             reducedMotion = state.reducedMotion,
         )
         Spacer(Modifier.height(16.dp))
-        OutlinedButton(onClick = onChangeBaseForm) {
-            Text("Change base form", color = INK)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onChangeClass) {
+                Text("Change class", color = INK)
+            }
+            OutlinedButton(onClick = onChangeBaseForm) {
+                Text("Change base form", color = INK)
+            }
         }
     }
 }

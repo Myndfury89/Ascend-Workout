@@ -44,6 +44,9 @@ Run everything:
 - `ExerciseSeedInsertMissingTest` — missing catalog exercises are inserted; edited built‑ins and user‑created exercises stay as stored; a repeat seed does not duplicate rows
 - `ClassRewardFlowTest` — Monk vs Berserker vs Magician on real workouts: **class‑neutral Player XP**, class‑shaped attributes/Class XP/unique proficiency, secondary 50% allocation, non‑favored nonzero Class XP, idempotency, and event enqueue
 - `NewClassRewardFlowTest` — Assassin / Fighter / Ranger / Guardian on a real push‑up workout: Option B attribute scaling (Strength/Discipline goldens), **class‑neutral Player XP** matching a starter, and a Class XP line per class
+- `ClassSheetViewModelTest` (PR 7) — the sheet lists all seven classes with awake/locked state and each class's own sigil; equipping an awake class writes primary via **`setClasses` with MANUAL / `class_sheet`**; a Locked class is refused and writes nothing; **switching preserves every class's Class XP and proficiency ledgers**; current‑class is a no‑op; a secondary equal to the new primary is cleared; a class awakened while the sheet is open becomes selectable; history records the switch
+- `LockedProgressFormatterTest` (PR 7, pure) — Locked copy (D1): no‑snapshot message; coverage "X% of 50% needed" vs "met" at the gate; defining‑trait stage established / building (2 qualifying days) / no qualifying training; rounding matches Build Analysis
+- `DebugYourAscendedLauncherTest` (PR 7) — **release safety**: the release‑bound source sets (`main` + `release`) and the main manifest never reference `YourAscendedDebugActivity`; the debug source set declares it (D‑PR7‑2, Option A)
 
 **Daily Quests — customizable targets + interval scheduling (pure + Robolectric):**
 - `QuestTargetValidatorTest` / `CreateQuestFromTemplateFlowTest` — range validation, high‑target confirmation, create‑from‑template, recurring, save‑custom, reduce/increase target after progress, seed loads
@@ -73,6 +76,9 @@ Run everything:
 
 **UI (Robolectric + Compose test):**
 - `ActiveQuestScreenTest` — renders progress, quick‑add fires with the tapped amount, complete button invokes completion, deleting a set invokes delete
+- `ClassSheetRenderTest` (PR 7) — a Locked row is announced as locked with its progress; tapping a Locked row does not equip; tapping an awake row asks to confirm then equips; the equipped class is marked "Equipped"
+- `YourAscendedContentRenderTest` (PR 7 additions) — "Change class" opens the class sheet; a new‑class primary shows its name, not "Unbound"
+- `YourAscendedArchitectureTest` (PR 7 addition) — the class‑sheet package is scanned, and the only write on the Your Ascended surface is `setClasses`, confined to `ClassSheetViewModel`
 
 ## Strategy
 

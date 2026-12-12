@@ -94,6 +94,23 @@
             </intent-filter>
         </activity>
 
+        <!--
+          Debug-only launcher that hosts the PRODUCTION "Your Ascended" screen and its "Change class"
+          sheet (D-PR7-2, Option A), so testers can equip awakened classes before X5 routes Your
+          Ascended in production. @AndroidEntryPoint, real Hilt ViewModels and schema. The main source
+          set never references it, so release navigation is unchanged. Debug only.
+        -->
+        <activity
+            android:name="com.ascend.debug.YourAscendedDebugActivity"
+            android:exported="true"
+            android:label="Ascend · Your Ascended (debug)"
+            android:theme="@style/Theme.Ascend">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
     </application>
 
 </manifest>

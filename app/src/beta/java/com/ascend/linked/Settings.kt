@@ -20,7 +20,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,23 +33,33 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ascend.core.common.WeightUnit
 
-private val ink = Color(0xFFF2F3FA)
-private val muted = Color(0xFFACB3C9)
-private val blue = Color(0xFF8EB9FF)
+internal val ground = Color(0xFF12141C)
+internal val ink = Color(0xFFF2F3FA)
+internal val muted = Color(0xFFACB3C9)
+internal val blue = Color(0xFF8EB9FF)
 
 @Composable
 internal fun Settings(
     model: TrainingModel,
     close: () -> Unit,
 ) {
+    var editing by remember { mutableStateOf(false) }
+    val profile by model.profile.collectAsStateWithLifecycle(initialValue = null)
+    if (editing) {
+        Profile(model, profile?.displayName.orEmpty()) { editing = false }
+        return
+    }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.fillMaxSize().background(Color(0xFF12141C)).systemBarsPadding()
+            Modifier.fillMaxSize().background(ground).systemBarsPadding()
                 .verticalScroll(rememberScrollState()).padding(18.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = close) { Text("‹  Back", color = blue) }
                 Text("Settings", color = ink, fontSize = 22.sp)
+            }
+            Group("ACCOUNT") {
+                Setting("Profile", profile?.displayName ?: "…") { editing = profile != null }
             }
             Preferences(model)
             Group("CONNECTED APPS") {

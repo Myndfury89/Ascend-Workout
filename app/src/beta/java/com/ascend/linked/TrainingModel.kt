@@ -68,6 +68,11 @@ internal class TrainingModel
         private val classes: ClassRepository,
         private val awakenings: ClassAwakeningRepository,
     ) : ViewModel() {
+        val profile = db.playerDao().observeProfile(LOCAL_USER_ID)
+
+        suspend fun saveName(name: String) =
+            db.playerDao().updateDisplayName(LOCAL_USER_ID, name, System.currentTimeMillis())
+
         val units = player.observeWeightUnit(LOCAL_USER_ID)
         val motion = controller.observe()
         var sources by mutableStateOf(emptyMap<String, Int>())

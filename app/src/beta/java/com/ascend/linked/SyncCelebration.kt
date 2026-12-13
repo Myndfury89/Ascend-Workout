@@ -56,8 +56,11 @@ internal fun SyncCelebration(
     val dismiss = { model.celebration = null }
     Dialog(onDismissRequest = dismiss) {
         Column(
-            Modifier.fillMaxWidth().background(ground, RoundedCornerShape(24.dp))
-                .verticalScroll(rememberScrollState()).padding(20.dp),
+            Modifier
+                .fillMaxWidth()
+                .background(ground, RoundedCornerShape(24.dp))
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text("MEMORIES RESTORED", color = blue, letterSpacing = 2.sp)

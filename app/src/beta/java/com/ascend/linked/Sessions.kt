@@ -92,7 +92,8 @@ internal class SessionImporter(private val db: AscendDatabase, private val worko
                 saved.add(start)
             }
             // Include matching sessions saved by earlier builds that never received an award.
-            if (db.workoutDao().getWorkout(id)?.userId == LOCAL_USER_ID &&
+            if (
+                db.workoutDao().getWorkout(id)?.userId == LOCAL_USER_ID &&
                 db.xpDao().find("AWARD", XpSourceType.WORKOUT_COMPLETION.name, id) == null
             ) {
                 pending.add(id)

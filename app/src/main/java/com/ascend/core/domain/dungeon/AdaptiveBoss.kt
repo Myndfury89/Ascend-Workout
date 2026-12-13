@@ -81,7 +81,6 @@ object AdaptiveBoss {
     ): BossTrial {
         // One tier ahead earns a gentler catch-up fight, still based on personal performance.
         val ahead = playerLevel >= unlockLevel(index + 1)
-        val factor = if (ahead) 1.0 else CHALLENGE_FACTOR
         val recent = valid(history).filter { it.performedAt in (now - WINDOW_MS)..now }
         val days = recent.map { it.performedAt.day(zone) }.distinct().size
         val samples = recent.flatMap { it.totals().entries }.groupBy({ it.key }, { it.value })
@@ -91,8 +90,8 @@ object AdaptiveBoss {
                 val sorted = values.sorted()
                 val median = (sorted[(sorted.size - 1) / 2] + sorted[sorted.size / 2]) / 2
                 val scale = if (key.third.startsWith("distance")) DISTANCE_SCALE else 1.0
-                val target = (median * factor * scale).roundToInt() / scale
-                if ((!ahead && target <= median) || target < median || target > median * MAX_FACTOR) return@firstNotNullOfOrNull null
+                val target = if (ahead) median else (median * CHALLENGE_FACTOR * scale).roundToInt() / scale
+                if (!ahead && (target <= median || target > median * MAX_FACTOR)) return@firstNotNullOfOrNull null
                 BossGoal(key.first, key.second, key.third, median, target)
             }
         val routine = (days / WINDOW_WEEKS).roundToInt()

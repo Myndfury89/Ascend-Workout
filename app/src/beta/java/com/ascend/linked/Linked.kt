@@ -32,8 +32,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ascend.core.domain.classes.ClassCatalog
 import androidx.lifecycle.repeatOnLifecycle
+import com.ascend.core.domain.classes.ClassCatalog
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.ZonedDateTime

@@ -152,8 +152,10 @@ internal fun Setting(
             Icon(
                 it,
                 contentDescription = null,
-                modifier = Modifier.padding(end = 12.dp).background(Color(0xFF202944), RoundedCornerShape(10.dp))
-                    .padding(8.dp),
+                modifier =
+                    Modifier.padding(end = 12.dp)
+                        .background(Color(0xFF202944), RoundedCornerShape(10.dp))
+                        .padding(8.dp),
                 tint = blue,
             )
         }

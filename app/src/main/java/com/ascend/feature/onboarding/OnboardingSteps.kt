@@ -41,7 +41,7 @@ import com.ascend.linked.linkedTraining
 /** Humanize an enum constant name, e.g. RETURNING_FROM_INJURY -> "Returning from injury". */
 internal fun pretty(name: String): String = name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
 
-internal val SAFETY_NOTE =
+internal const val SAFETY_NOTE =
     "Stop exercising and seek appropriate help if you experience chest pain, faintness, severe " +
         "shortness of breath, sharp pain, or signs of injury."
 

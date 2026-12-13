@@ -47,18 +47,17 @@ fun OnboardingScreen(viewModel: OnboardingViewModel = hiltViewModel()) {
         return
     }
 
-    if (linkedTraining && state.currentStep == OnboardingStep.WELCOME) {
-        QuickEntry(viewModel)
-        return
-    }
-
     when (state.currentStep) {
         OnboardingStep.WELCOME ->
-            WelcomeScreen(
-                reducedMotion = state.reducedMotion,
-                onReducedMotionChange = viewModel::setReducedMotion,
-                onBegin = { viewModel.next() },
-            )
+            if (linkedTraining) {
+                QuickEntry(viewModel)
+            } else {
+                WelcomeScreen(
+                    reducedMotion = state.reducedMotion,
+                    onReducedMotionChange = viewModel::setReducedMotion,
+                    onBegin = { viewModel.next() },
+                )
+            }
         OnboardingStep.COMPLETION ->
             CenteredMessage(
                 title = "Your Ascension begins",

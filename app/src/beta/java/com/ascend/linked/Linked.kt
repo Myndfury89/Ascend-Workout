@@ -31,6 +31,8 @@ import androidx.health.connect.client.PermissionController
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ascend.core.domain.classes.ClassCatalog
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import java.time.Duration
@@ -149,4 +151,17 @@ internal fun Connections(
         TextButton(onClick = model::disconnect) { Text("Start fresh · manual only") }
     }
     Text(model.message)
+}
+
+@Composable
+internal fun trainingTitle(default: String): String {
+    val path = active.current?.identity ?: return default
+    return ClassCatalog.byId(path.lowercase())?.classTitle ?: default
+}
+
+@Composable
+internal fun profileName(default: String): String {
+    val model = active.current ?: return default
+    val profile by model.profile.collectAsStateWithLifecycle(initialValue = null)
+    return profile?.displayName ?: default
 }

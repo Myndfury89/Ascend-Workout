@@ -123,6 +123,7 @@ internal class TrainingModel
             past: Boolean,
             setup: Boolean,
         ) {
+            if (!past) prefs.edit().putLong("since", System.currentTimeMillis()).apply()
             history = past
             linked = true
             prefs.edit().putBoolean("linked", true).putBoolean("history", past).apply()
@@ -149,7 +150,7 @@ internal class TrainingModel
                     return
                 }
                 val past = history
-                val records = client.sessions(if (past) 0 else joined)
+                val records = client.sessions(if (past) 0 else prefs.getLong("since", joined))
                 if (!linked || past != history) return
                 if (past && !setup && !prefs.getBoolean("assessed", false)) {
                     immediate = records.isNotEmpty()
@@ -178,7 +179,7 @@ internal class TrainingModel
             }
         }
 
-        private suspend fun logs() = workouts.observeWorkoutsForUser(LOCAL_USER_ID).first().filter { it.isCompleted }
+        internal suspend fun logs() = workouts.observeWorkoutsForUser(LOCAL_USER_ID).first().filter { it.isCompleted }
 
         suspend fun assign() {
             val current = classes.getSelection(LOCAL_USER_ID).primaryClassId

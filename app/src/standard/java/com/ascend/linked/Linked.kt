@@ -14,3 +14,9 @@ internal fun TrainingHost(content: @Composable () -> Unit) = content()
 
 @Composable
 internal fun trainingName(default: String): String = default
+
+@Composable
+internal fun trainingTitle(default: String): String = default
+
+@Composable
+internal fun profileName(default: String): String = default

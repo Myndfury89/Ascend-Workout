@@ -15,7 +15,15 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.DirectionsRun
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Terrain
+import androidx.compose.material.icons.filled.Watch
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -49,12 +58,17 @@ internal fun Settings(
     close: () -> Unit,
 ) {
     var editing by remember { mutableStateOf(false) }
+    var assistants by remember { mutableStateOf(false) }
     val profile by model.profile.collectAsStateWithLifecycle(initialValue = null)
     if (editing) {
         Profile(model, profile?.displayName.orEmpty()) { editing = false }
         return
     }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        if (assistants) {
+            Assistants(model) { assistants = false }
+            return@Dialog
+        }
         Column(
             Modifier.fillMaxSize().background(ground).systemBarsPadding()
                 .verticalScroll(rememberScrollState()).padding(18.dp),
@@ -67,18 +81,8 @@ internal fun Settings(
                 Setting("Profile", profile?.displayName ?: "…") { editing = profile != null }
             }
             Preferences(model)
+            ConnectedApps(model) { assistants = true }
             Group("HEALTH CONNECT") { Connections(model, false) }
-            Group("CONNECTED APPS") {
-                listOf("JEFIT", "Samsung Health", "Fitbit").forEach { name ->
-                    val count = model.sources[name]
-                    Setting(name, count?.let { "$it shared" } ?: "No data") { model.openHealthSettings() }
-                }
-                model.sources.filterKeys { it !in setOf("JEFIT", "Samsung Health", "Fitbit") }.forEach { (name, n) ->
-                    Setting(name, "$n shared") { model.openHealthSettings() }
-                }
-                Setting("Watch or another app", "Manage") { model.openHealthSettings() }
-            }
-            Text("Rows open Android sharing settings. Counts show sessions read at last sync.", color = muted)
             Group("YOUR CLASS") {
                 Text(model.identity ?: "Unbound", color = blue, fontSize = 20.sp)
                 Text(
@@ -119,7 +123,7 @@ private fun Preferences(model: TrainingModel) {
 }
 
 @Composable
-private fun Group(
+internal fun Group(
     label: String,
     content: @Composable () -> Unit,
 ) {
@@ -134,17 +138,27 @@ private fun Group(
 }
 
 @Composable
-private fun Setting(
+internal fun Setting(
     title: String,
     value: String,
+    icon: ImageVector? = null,
     action: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = action).padding(vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        icon?.let {
+            Icon(
+                it,
+                contentDescription = null,
+                modifier = Modifier.padding(end = 12.dp).background(Color(0xFF202944), RoundedCornerShape(10.dp))
+                    .padding(8.dp),
+                tint = blue,
+            )
+        }
         Text(title, Modifier.weight(1f), color = ink)
-        Text("$value   ›", color = blue)
+        Text("$value   ›", color = if (value == "No data" || value == "Off") muted else blue)
     }
     HorizontalDivider(color = Color(0xFF202432))
 }
@@ -159,4 +173,29 @@ internal fun Toggle(
         Text(title, Modifier.weight(1f), color = ink)
         Switch(checked = enabled, onCheckedChange = change)
     }
+}
+
+@Composable
+private fun ConnectedApps(
+    model: TrainingModel,
+    assistants: () -> Unit,
+) {
+    val providers = listOf("JEFIT", "Samsung Health", "Fitbit", "Strava")
+    Group("CONNECTED APPS") {
+        val sync = if (model.linked) "Sync on" else "Off"
+        Setting("Health Connect", sync, Icons.Filled.Favorite) { model.openHealthSettings() }
+        (providers + model.sources.keys).distinct().forEach { name ->
+            val count = model.sources[name]?.let { "$it shared" } ?: "No data"
+            val icon =
+                when (name) {
+                    "JEFIT" -> Icons.Filled.FitnessCenter
+                    "Strava" -> Icons.Filled.Terrain
+                    else -> Icons.Filled.DirectionsRun
+                }
+            Setting(name, count, icon) { model.openHealthSettings() }
+        }
+        Setting("Watch app", "Manage", Icons.Filled.Watch) { model.openHealthSettings() }
+        Setting("AI assistants", "Copy & open", Icons.Filled.AutoAwesome, assistants)
+    }
+    Text("Workout apps use Health Connect. Counts show sessions read at last sync.", color = muted)
 }

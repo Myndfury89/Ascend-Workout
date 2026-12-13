@@ -39,6 +39,7 @@ internal fun Session.source(): String =
     when (val origin = metadata.dataOrigin.packageName) {
         "com.sec.android.app.shealth" -> "Samsung Health"
         "com.jefit.jefit" -> "JEFIT"
+        "com.strava" -> "Strava"
         "com.fitbit.FitbitMobile" -> "Fitbit"
         else -> origin
     }

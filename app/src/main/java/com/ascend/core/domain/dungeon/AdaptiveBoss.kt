@@ -29,6 +29,7 @@ data class BossProgress(
 object AdaptiveBoss {
     const val HP = 1000
     const val LEVEL_STEP = 5
+
     fun unlockLevel(index: Int): Int = (index * LEVEL_STEP).coerceAtLeast(1)
 
     private const val WINDOW_MS = 2419200000L // 28 days

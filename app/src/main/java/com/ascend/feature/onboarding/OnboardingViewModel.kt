@@ -196,6 +196,15 @@ class OnboardingViewModel
             _uiState.update { it.copy(plan = plan.copy(assessmentSuggestions = suggestions)) }
         }
 
+        fun startQuickly() {
+            val state = _uiState.value
+            if (state.draft.ageRange == null || !state.draft.safetyAcknowledged || state.ageIneligible) return
+            viewModelScope.launch {
+                generatePlan()
+                complete()
+            }
+        }
+
         /** Finalize onboarding: create the profile + persist everything, then route to Status. */
         fun complete() {
             val state = _uiState.value

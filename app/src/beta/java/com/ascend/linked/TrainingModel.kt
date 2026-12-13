@@ -179,7 +179,9 @@ internal class TrainingModel
             }
         }
 
-        internal suspend fun logs() = workouts.observeWorkoutsForUser(LOCAL_USER_ID).first().filter { it.isCompleted }
+        val timeline = workouts.observeWorkoutsForUser(LOCAL_USER_ID)
+
+        internal suspend fun logs() = timeline.first().filter { it.isCompleted }
 
         suspend fun assign() {
             val current = classes.getSelection(LOCAL_USER_ID).primaryClassId

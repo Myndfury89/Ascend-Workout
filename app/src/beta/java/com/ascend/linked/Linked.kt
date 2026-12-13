@@ -39,7 +39,7 @@ import java.time.Duration
 import java.time.ZonedDateTime
 
 internal val linkedTraining = true
-private val active = compositionLocalOf<TrainingModel?> { null }
+internal val active = compositionLocalOf<TrainingModel?> { null }
 private const val NOTICE =
     "Stoneborne reads exercise sessions shared with Health Connect. Type, time, duration and source stay on this " +
         "phone for class assignment, workout history and progress. No routes, heart rate or health writes. " +

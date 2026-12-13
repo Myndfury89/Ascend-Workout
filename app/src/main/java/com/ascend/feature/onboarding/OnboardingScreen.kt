@@ -22,6 +22,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ascend.core.model.onboarding.OnboardingStep
 import com.ascend.linked.LinkedTraining
+import com.ascend.linked.QuickEntry
 import com.ascend.linked.linkedTraining
 
 /**
@@ -43,6 +44,11 @@ fun OnboardingScreen(viewModel: OnboardingViewModel = hiltViewModel()) {
     }
     if (state.ageIneligible) {
         AgeIneligibleScreen()
+        return
+    }
+
+    if (linkedTraining && state.currentStep == OnboardingStep.WELCOME) {
+        QuickEntry(viewModel)
         return
     }
 

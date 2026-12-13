@@ -70,6 +70,7 @@ internal fun TrainingHost(content: @Composable () -> Unit) {
         }
     }
     CompositionLocalProvider(active provides model) { content() }
+    model.celebration?.let { SyncCelebration(it, model) }
 }
 
 @Composable

@@ -49,16 +49,20 @@ internal fun PersonalBattle(state: WorkoutsUiState) {
     var index by remember(prefs) { mutableStateOf(prefs.getInt("index", 0)) }
     var active by remember(prefs) { mutableStateOf(prefs.readTrial()) }
     val name = AdaptiveBoss.names.getOrNull(index)
-    val level = (index + 1) * AdaptiveBoss.LEVEL_STEP
+    val level = AdaptiveBoss.unlockLevel(index)
     Column {
         when {
             name == null -> Text("All 20 adversaries defeated")
             state.level < level -> Text("$name unlocks at level $level")
             else -> {
                 val now = System.currentTimeMillis()
-                val trial = active ?: remember(state.workouts) { AdaptiveBoss.offer(state.workouts, now) }
+                val trial =
+                    active ?: remember(state.workouts, state.level, index) {
+                        AdaptiveBoss.offer(state.workouts, now, playerLevel = state.level, index = index)
+                    }
                 val score = AdaptiveBoss.score(trial, state.workouts, System.currentTimeMillis())
-                Text("$name · Level $level · ${AdaptiveBoss.HP - score.damage}/1000 HP")
+                Text("Boss ${index + 1} · $name · ${AdaptiveBoss.HP - score.damage}/1000 HP")
+                Text("Scaled to your training · Your level ${state.level}")
                 Text("Complete workouts on ${score.days}/${trial.days} days after starting. No deadline.")
                 trial.goal?.let {
                     Text("${it.name} · ${it.baseline} → ${it.target} ${it.unit} in one session")

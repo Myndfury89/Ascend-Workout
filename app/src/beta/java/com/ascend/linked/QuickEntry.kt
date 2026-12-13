@@ -91,7 +91,7 @@ private fun ColumnScope.Welcome(
         Text("Your training reveals your class", color = ink, fontSize = 28.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(14.dp))
         Text(
-            "Use recent workouts to discover your class now, or begin Unbound. Your class evolves as you train.",
+            "Recover XP and discover your class from recent workouts, or begin Unbound. Your class evolves as you train.",
             color = muted,
             textAlign = TextAlign.Center,
         )

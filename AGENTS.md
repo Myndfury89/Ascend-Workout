@@ -1,6 +1,6 @@
 # AGENTS.md — working lanes for Ascend
 
-This repo is worked by one human and two AI agents in parallel. To avoid
+This repo is worked by one human and three AI agents in parallel. To avoid
 collisions, each actor stays in its own lane. Read this before pushing anything.
 
 ## 1. Lanes
@@ -14,6 +14,10 @@ collisions, each actor stays in its own lane. Read this before pushing anything.
 - **Claude Code** — does implementation on `claude/*` branches. Never writes the
   Mission Control sheet, never touches `grok/*` branches, and never merges
   (except a specific PR Matt names by number).
+- **Dot** — owns design and implementation of the Ascension Matrix, on `dot/*`
+  branches. Never writes the Mission Control sheet, never touches `grok/*` or
+  `claude/*` branches, and never merges (except a specific PR Matt names by
+  number).
 
 ## 2. Claiming a branch
 
@@ -22,8 +26,9 @@ agent label:
 
 - `agent:claude` for Claude Code's branches
 - `agent:grok` for Grok's branches
+- `agent:dot` for Dot's branches
 
-**An open PR carrying the other agent's label means hands off** — do not push to
+**An open PR carrying another agent's label means hands off** — do not push to
 that branch, rebase it, or build on it.
 
 ## 3. PR titles

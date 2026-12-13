@@ -63,6 +63,7 @@ internal fun PersonalBattle(state: WorkoutsUiState) {
                 trial.goal?.let {
                     Text("${it.name} · ${it.baseline} → ${it.target} ${it.unit} in one session")
                 }
+
                 fun start(value: BossTrial) {
                     prefs.save(value)
                     active = value

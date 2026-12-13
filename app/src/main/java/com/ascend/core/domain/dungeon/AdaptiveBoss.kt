@@ -68,8 +68,7 @@ object AdaptiveBoss {
 
     private fun Long.day(zone: String) = Instant.ofEpochMilli(this).atZone(ZoneId.of(zone)).toLocalDate()
 
-    private fun valid(history: List<Workout>) =
-        history.filter { it.isCompleted && it.sets.isNotEmpty() }.distinctBy { it.id }
+    private fun valid(log: List<Workout>) = log.filter { it.isCompleted && it.sets.isNotEmpty() }.distinctBy { it.id }
 
     fun offer(
         history: List<Workout>,

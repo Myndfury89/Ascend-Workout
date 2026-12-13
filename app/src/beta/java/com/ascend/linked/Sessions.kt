@@ -129,3 +129,4 @@ internal class SessionImporter(private val db: AscendDatabase, private val worko
             if (!historical) workouts.completeWorkout(id)
             true
         }
+}

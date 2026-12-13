@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ascend.core.model.onboarding.OnboardingStep
+import com.ascend.linked.LinkedTraining
+import com.ascend.linked.linkedTraining
 
 /**
  * The onboarding stepper. A below-minimum-age selection routes to a neutral eligibility screen (no
@@ -95,17 +97,21 @@ private fun StepScaffold(
             OnboardingStep.ABILITY_SNAPSHOT -> AbilitySnapshotStep(draft, viewModel::updateDraft)
             OnboardingStep.PHYSIOLOGY_LIMITATIONS -> PhysiologyLimitationsStep(draft, viewModel::updateDraft)
             OnboardingStep.CLASS_AFFINITY ->
-                ClassAffinityStep(
-                    draft,
-                    state.affinity,
-                    state.classDefinitions,
-                    selectableClassIds(
+                if (linkedTraining) {
+                    LinkedTraining(setup = true)
+                } else {
+                    ClassAffinityStep(
+                        draft,
+                        state.affinity,
                         state.classDefinitions,
-                        state.awakeClassIds,
-                        state.affinity?.recommendedClassId,
-                    ),
-                ) { id ->
-                    viewModel.updateDraft { it.copy(selectedClassId = id) }
+                        selectableClassIds(
+                            state.classDefinitions,
+                            state.awakeClassIds,
+                            state.affinity?.recommendedClassId,
+                        ),
+                    ) { id ->
+                        viewModel.updateDraft { it.copy(selectedClassId = id) }
+                    }
                 }
             OnboardingStep.PLAN_REVIEW -> PlanReviewStep(draft, state.plan)
             else -> Unit

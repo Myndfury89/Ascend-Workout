@@ -67,6 +67,7 @@ import com.ascend.feature.dashboard.sigil.ClassSigil
 import com.ascend.feature.dashboard.sigil.SigilBeat
 import com.ascend.feature.dashboard.sigil.SigilHostLayers
 import com.ascend.feature.dashboard.sigil.SigilReadouts
+import com.ascend.linked.LinkedTraining
 
 private const val ATTRIBUTE_COUNT = 5
 
@@ -158,6 +159,7 @@ fun StatusScreen(
         ) {
             StatusFramedPanel(data, motion, accent, rotation, scan, ambient)
             Spacer(Modifier.height(20.dp))
+            LinkedTraining()
             StatusControls(
                 reducedMotion = state.inAppReducedMotion,
                 onReplay = viewModel::replayEntrance,

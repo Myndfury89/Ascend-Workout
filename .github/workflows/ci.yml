@@ -31,7 +31,7 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Run gates
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug ktlintCheck detekt
+        run: ./gradlew --no-daemon ktlintCheck detekt testDebugUnitTest assembleDebug
 
       - name: Verify screenshot goldens (Roborazzi)
         run: ./gradlew --no-daemon verifyRoborazziDebug --tests '*ScreenshotTest*'

@@ -42,21 +42,23 @@ private fun SharedPreferences.save(trial: BossTrial) {
         .apply()
 }
 
+@Suppress("FunctionNaming") // Compose components use PascalCase.
 @Composable
 internal fun PersonalBattle(state: WorkoutsUiState) {
     val prefs = LocalContext.current.getSharedPreferences("boss_v1_" + state.player, 0)
     var index by remember(prefs) { mutableStateOf(prefs.getInt("index", 0)) }
     var active by remember(prefs) { mutableStateOf(prefs.readTrial()) }
     val name = AdaptiveBoss.names.getOrNull(index)
-    val level = (index + 1) * 5
+    val level = (index + 1) * AdaptiveBoss.LEVEL_STEP
     Column {
         when {
             name == null -> Text("All 20 adversaries defeated")
             state.level < level -> Text("$name unlocks at level $level")
             else -> {
-                val trial = active ?: remember(state.workouts) { AdaptiveBoss.offer(state.workouts, System.currentTimeMillis()) }
+                val now = System.currentTimeMillis()
+                val trial = active ?: remember(state.workouts) { AdaptiveBoss.offer(state.workouts, now) }
                 val score = AdaptiveBoss.score(trial, state.workouts, System.currentTimeMillis())
-                Text("$name · Level $level · ${1000 - score.damage}/1000 HP")
+                Text("$name · Level $level · ${AdaptiveBoss.HP - score.damage}/1000 HP")
                 Text("Complete workouts on ${score.days}/${trial.days} days after starting. No deadline.")
                 trial.goal?.let {
                     Text("${it.name} · ${it.baseline} → ${it.target} ${it.unit} in one session")
@@ -76,7 +78,7 @@ internal fun PersonalBattle(state: WorkoutsUiState) {
                             Text("Start with consistency only")
                         }
                     }
-                    score.damage == 1000 -> {
+                    score.damage == AdaptiveBoss.HP -> {
                         Text("$name defeated")
                         TextButton(onClick = {
                             prefs.edit().clear().putInt("index", index + 1).apply()

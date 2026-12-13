@@ -42,7 +42,8 @@ class WorkoutsViewModel
             userId
                 .filterNotNull()
                 .flatMapLatest { uid ->
-                    combine(workoutRepository.observeWorkoutsForUser(uid), playerRepository.observeProgress(uid)) { workouts, progress ->
+                    val history = workoutRepository.observeWorkoutsForUser(uid)
+                    combine(history, playerRepository.observeProgress(uid)) { workouts, progress ->
                         WorkoutsUiState(false, workouts, uid, progress?.level ?: 0)
                     }
                 }

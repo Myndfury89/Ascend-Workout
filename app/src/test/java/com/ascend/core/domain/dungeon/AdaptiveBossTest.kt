@@ -16,7 +16,8 @@ class AdaptiveBossTest {
         count: Int = 20,
     ): Workout {
         val id = time.toString()
-        val set = WorkoutSet(id, id, "push", "Push-ups", null, 0, count, null, null, null, count.toDouble(), "reps", time)
+        val set =
+            WorkoutSet(id, id, "push", "Push-ups", null, 0, count, null, null, null, count.toDouble(), "reps", time)
         return Workout(id, "me", "", null, Difficulty.EASY, WorkoutStatus.COMPLETED, time, null, listOf(set))
     }
 

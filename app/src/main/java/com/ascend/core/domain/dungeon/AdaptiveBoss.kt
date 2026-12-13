@@ -27,6 +27,20 @@ data class BossProgress(
 )
 
 object AdaptiveBoss {
+    const val HP = 1000
+    const val LEVEL_STEP = 5
+    private const val WINDOW_MS = 2419200000L // 28 days
+    private const val WINDOW_WEEKS = 4.0
+    private const val WEEK_DAYS = 7
+    private const val MIN_SAMPLES = 3
+    private const val DISTANCE_SCALE = 100.0
+    private const val CHALLENGE_FACTOR = 1.05
+    private const val MAX_FACTOR = 1.1
+    private const val ROUTINE_DAMAGE = 750
+    private const val BONUS_DAMAGE = HP - ROUTINE_DAMAGE
+    private const val MAX_PARTY = 5
+    private const val PARTY_HP_SHARE = 800
+
     val names =
         listOf(
             "The Dormant", "The Hollow King", "The Chainbearer", "The Weight of Yesterday", "Varkos",
@@ -62,20 +76,20 @@ object AdaptiveBoss {
         now: Long,
         zone: String = ZoneId.systemDefault().id,
     ): BossTrial {
-        val recent = valid(history).filter { it.performedAt in (now - 28L * 86_400_000)..now }
+        val recent = valid(history).filter { it.performedAt in (now - WINDOW_MS)..now }
         val days = recent.map { it.performedAt.day(zone) }.distinct().size
         val samples = recent.flatMap { it.totals().entries }.groupBy({ it.key }, { it.value })
         val goal =
             samples.entries.sortedByDescending { it.value.size }.firstNotNullOfOrNull { (key, values) ->
-                if (values.size < 3) return@firstNotNullOfOrNull null
+                if (values.size < MIN_SAMPLES) return@firstNotNullOfOrNull null
                 val sorted = values.sorted()
                 val median = (sorted[(sorted.size - 1) / 2] + sorted[sorted.size / 2]) / 2
-                val scale = if (key.third.startsWith("distance")) 100.0 else 1.0
-                val target = kotlin.math.floor(median * 1.05 * scale + 0.5) / scale
-                if (target <= median || target > median * 1.1) return@firstNotNullOfOrNull null
+                val scale = if (key.third.startsWith("distance")) DISTANCE_SCALE else 1.0
+                val target = (median * CHALLENGE_FACTOR * scale).roundToInt() / scale
+                if (target <= median || target > median * MAX_FACTOR) return@firstNotNullOfOrNull null
                 BossGoal(key.first, key.second, key.third, median, target)
             }
-        return BossTrial(now, (days / 4.0).roundToInt().coerceIn(1, 7), goal, zone)
+        return BossTrial(now, (days / WINDOW_WEEKS).roundToInt().coerceIn(1, WEEK_DAYS), goal, zone)
     }
 
     fun score(
@@ -96,12 +110,12 @@ object AdaptiveBoss {
                     }
                 }
             }
-        return BossProgress(days, hit, 750 * days / trial.days + if (hit) 250 else 0)
+        return BossProgress(days, hit, ROUTINE_DAMAGE * days / trial.days + if (hit) BONUS_DAMAGE else 0)
     }
 
     /** Each member has the same 1,000 point budget. Call with the full roster including inactive members. */
     fun dungeonHp(roster: Map<String, BossProgress>): Int {
-        require(roster.size in 2..5)
-        return (800 * roster.size - roster.values.sumOf { it.damage.coerceIn(0, 1000) }).coerceAtLeast(0)
+        require(roster.size in 2..MAX_PARTY)
+        return (PARTY_HP_SHARE * roster.size - roster.values.sumOf { it.damage.coerceIn(0, HP) }).coerceAtLeast(0)
     }
 }

@@ -118,10 +118,13 @@ internal fun Profile(
             }
         }
     val valid = email.isBlank() || Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
-    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(
+        onDismissRequest = close,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
         Column(
             Modifier.fillMaxSize().background(ground).systemBarsPadding().imePadding()
-                .verticalScroll(rememberScrollState()).padding(20.dp),
+                .verticalScroll(rememberScrollState()).padding(20.dp).padding(bottom = 56.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = close) { Text("‹  Back", color = blue) }

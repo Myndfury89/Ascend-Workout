@@ -29,6 +29,9 @@ data class BossProgress(
 object AdaptiveBoss {
     const val HP = 1000
     const val LEVEL_STEP = 5
+
+    fun unlockLevel(index: Int): Int = (index * LEVEL_STEP).coerceAtLeast(1)
+
     private const val WINDOW_MS = 2419200000L // 28 days
     private const val WINDOW_WEEKS = 4.0
     private const val WEEK_DAYS = 7
@@ -74,7 +77,11 @@ object AdaptiveBoss {
         history: List<Workout>,
         now: Long,
         zone: String = ZoneId.systemDefault().id,
+        playerLevel: Int = 1,
+        index: Int = 0,
     ): BossTrial {
+        // One tier ahead earns a gentler catch-up fight, still based on personal performance.
+        val ahead = playerLevel >= unlockLevel(index + 1)
         val recent = valid(history).filter { it.performedAt in (now - WINDOW_MS)..now }
         val days = recent.map { it.performedAt.day(zone) }.distinct().size
         val samples = recent.flatMap { it.totals().entries }.groupBy({ it.key }, { it.value })
@@ -84,11 +91,13 @@ object AdaptiveBoss {
                 val sorted = values.sorted()
                 val median = (sorted[(sorted.size - 1) / 2] + sorted[sorted.size / 2]) / 2
                 val scale = if (key.third.startsWith("distance")) DISTANCE_SCALE else 1.0
-                val target = (median * CHALLENGE_FACTOR * scale).roundToInt() / scale
-                if (target <= median || target > median * MAX_FACTOR) return@firstNotNullOfOrNull null
+                val target = if (ahead) median else (median * CHALLENGE_FACTOR * scale).roundToInt() / scale
+                if (!ahead && (target <= median || target > median * MAX_FACTOR)) return@firstNotNullOfOrNull null
                 BossGoal(key.first, key.second, key.third, median, target)
             }
-        return BossTrial(now, (days / WINDOW_WEEKS).roundToInt().coerceIn(1, WEEK_DAYS), goal, zone)
+        val routine = (days / WINDOW_WEEKS).roundToInt()
+        val required = if (ahead) routine - 1 else routine
+        return BossTrial(now, required.coerceIn(1, WEEK_DAYS), goal, zone)
     }
 
     fun score(

@@ -11,6 +11,20 @@ import org.junit.Test
 class AdaptiveBossTest {
     private val day = 86_400_000L
 
+    @Test
+    fun firstBossIsOpenAndScalesWithoutHistoryCountingAsDamage() {
+        val logs = (1..16).map { session(it * day) }
+        val first = AdaptiveBoss.offer(logs, day * 20, "UTC", playerLevel = 47)
+        val current = AdaptiveBoss.offer(logs, day * 20, "UTC", playerLevel = 47, index = 9)
+        assertEquals(1, AdaptiveBoss.unlockLevel(0))
+        assertEquals(5, AdaptiveBoss.unlockLevel(1))
+        assertEquals(3, first.days)
+        assertEquals(20.0, first.goal!!.target, 0.0)
+        assertEquals(0, AdaptiveBoss.score(first, logs, day * 20).damage)
+        assertEquals(4, current.days)
+        assertEquals(21.0, current.goal!!.target, 0.0)
+    }
+
     private fun session(
         time: Long,
         count: Int = 20,

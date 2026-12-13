@@ -177,6 +177,25 @@ class OnboardingViewModelTest {
     }
 
     @Test
+    fun quickStartRequiresAgeAndSafetyAndCreatesAnUnboundProfile() {
+        val vm = newViewModel()
+        idle()
+        vm.startQuickly()
+        idle()
+        assertFalse(vm.uiState.value.completed)
+        vm.selectAgeRange(AgeRange.AGE_25_34)
+        vm.startQuickly()
+        idle()
+        assertFalse(vm.uiState.value.completed)
+        vm.updateDraft { it.copy(safetyAcknowledged = true) }
+        vm.startQuickly()
+        idle()
+        assertTrue(vm.uiState.value.completed)
+        assertNotNull(runBlocking { onboardingRepo.getPlan(LOCAL_USER_ID) })
+        assertNull(runBlocking { classRepo.getSelection(LOCAL_USER_ID).primaryClassId })
+    }
+
+    @Test
     fun `below-minimum age blocks onboarding and creates no profile`() {
         val vm = newViewModel()
         idle()

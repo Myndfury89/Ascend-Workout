@@ -39,7 +39,7 @@ import java.time.Duration
 import java.time.ZonedDateTime
 
 internal val linkedTraining = true
-private val active = compositionLocalOf<TrainingModel?> { null }
+internal val active = compositionLocalOf<TrainingModel?> { null }
 private const val NOTICE =
     "Stoneborne reads exercise sessions shared with Health Connect. Type, time, duration and source stay on this " +
         "phone for class assignment, workout history and progress. No routes, heart rate or health writes. " +
@@ -70,12 +70,12 @@ internal fun TrainingHost(content: @Composable () -> Unit) {
         }
     }
     CompositionLocalProvider(active provides model) { content() }
+    model.celebration?.let { SyncCelebration(it, model) }
 }
 
 @Composable
 internal fun LinkedTraining(setup: Boolean = false) {
     val model = active.current ?: hiltViewModel<TrainingModel>()
-    var open by rememberSaveable { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Text(model.identity ?: "Unbound")
@@ -86,12 +86,10 @@ internal fun LinkedTraining(setup: Boolean = false) {
             if (setup) {
                 Connections(model, true)
             } else {
-                Button(onClick = { open = true }) { Text("Settings · Connected apps") }
                 Text(if (model.linked) model.message else "Sync off · Add extra exercises in Workouts")
             }
         }
     }
-    if (open) Settings(model) { open = false }
 }
 
 @Composable

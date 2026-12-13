@@ -22,6 +22,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ascend.core.model.onboarding.OnboardingStep
 import com.ascend.linked.LinkedTraining
+import com.ascend.linked.QuickEntry
 import com.ascend.linked.linkedTraining
 
 /**
@@ -48,11 +49,15 @@ fun OnboardingScreen(viewModel: OnboardingViewModel = hiltViewModel()) {
 
     when (state.currentStep) {
         OnboardingStep.WELCOME ->
-            WelcomeScreen(
-                reducedMotion = state.reducedMotion,
-                onReducedMotionChange = viewModel::setReducedMotion,
-                onBegin = { viewModel.next() },
-            )
+            if (linkedTraining) {
+                QuickEntry(viewModel)
+            } else {
+                WelcomeScreen(
+                    reducedMotion = state.reducedMotion,
+                    onReducedMotionChange = viewModel::setReducedMotion,
+                    onBegin = { viewModel.next() },
+                )
+            }
         OnboardingStep.COMPLETION ->
             CenteredMessage(
                 title = "Your Ascension begins",

@@ -68,6 +68,7 @@ import com.ascend.feature.dashboard.sigil.SigilBeat
 import com.ascend.feature.dashboard.sigil.SigilHostLayers
 import com.ascend.feature.dashboard.sigil.SigilReadouts
 import com.ascend.linked.LinkedTraining
+import com.ascend.linked.TodayOverview
 
 private const val ATTRIBUTE_COUNT = 5
 
@@ -157,6 +158,7 @@ fun StatusScreen(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            TodayOverview(data)
             StatusFramedPanel(data, motion, accent, rotation, scan, ambient)
             Spacer(Modifier.height(20.dp))
             LinkedTraining()

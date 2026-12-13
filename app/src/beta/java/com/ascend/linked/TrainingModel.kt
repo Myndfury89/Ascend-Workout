@@ -101,6 +101,7 @@ internal class TrainingModel
             private set
         var history by mutableStateOf(prefs.getBoolean("history", false))
             private set
+        var celebration by mutableStateOf<SyncReward?>(null)
         var message by mutableStateOf("")
         var identity by mutableStateOf<String?>(null)
             private set
@@ -134,52 +135,56 @@ internal class TrainingModel
             viewModelScope.launch {
                 lock.withLock {
                     if (!setup) extendCatalog(db.exerciseDao())
-                    if (linked) readSessions(setup)
-                    if (!setup) assign()
+                    val prior = if (linked && !setup) classes.getSelection(LOCAL_USER_ID).primaryClassId else null
+                    val reward = if (linked) readSessions(setup) else null
+                    if (!setup && (reward == null || reward.count == 0)) assign()
+                    if (reward != null && reward.count > 0) {
+                        val changed = prior != classes.getSelection(LOCAL_USER_ID).primaryClassId
+                        celebration = reward.copy(path = identity, changed = changed)
+                    }
                 }
             }
         }
 
         @Suppress("TooGenericExceptionCaught")
-        private suspend fun readSessions(setup: Boolean) {
+        private suspend fun readSessions(setup: Boolean): SyncReward? {
             try {
                 val client = HealthConnectClient.getOrCreate(app)
                 if (permission !in client.permissionController.getGrantedPermissions()) {
                     disconnect()
                     message = "Exercise permission is off. Reconnect or log manually."
-                    return
+                    return null
                 }
                 val past = history
                 val records = client.sessions(if (past) 0 else prefs.getLong("since", joined))
-                if (!linked || past != history) return
+                if (!linked || past != history) return null
                 if (past && !setup && !prefs.getBoolean("assessed", false)) {
                     immediate = records.isNotEmpty()
                     prefs.edit().putBoolean("assessed", true).putBoolean("immediate", immediate).apply()
                 }
                 sources = records.groupingBy { it.source() }.eachCount()
                 val summary = sources.entries.joinToString { "${it.key} · ${it.value}" }
-                val added =
-                    if (setup) {
-                        "Import after setup"
-                    } else {
-                        val importer = SessionImporter(db, workouts)
-                        val count = importer.insert(records, logs(), joined)
-                        "$count new"
-                    }
+                val reward =
+                    if (setup) null else SessionImporter(db, workouts).insert(records, logs(), ::assign)
+                val added = if (reward == null) "Import after setup" else "${reward.count} new"
                 message =
                     if (records.isEmpty()) {
                         "No shared sessions yet. Check Exercise sharing in your source app, or log a workout."
                     } else {
                         "$summary · $added"
                     }
+                return reward
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 message = "Sync incomplete (${error.javaClass.simpleName}). Check Health Connect and retry."
+                return null
             }
         }
 
-        internal suspend fun logs() = workouts.observeWorkoutsForUser(LOCAL_USER_ID).first().filter { it.isCompleted }
+        val timeline = workouts.observeWorkoutsForUser(LOCAL_USER_ID)
+
+        internal suspend fun logs() = timeline.first().filter { it.isCompleted }
 
         suspend fun assign() {
             val current = classes.getSelection(LOCAL_USER_ID).primaryClassId

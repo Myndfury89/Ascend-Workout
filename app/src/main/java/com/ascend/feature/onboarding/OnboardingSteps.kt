@@ -36,6 +36,7 @@ import com.ascend.core.model.onboarding.SessionDuration
 import com.ascend.core.model.onboarding.TrainingDaysPerWeek
 import com.ascend.core.model.onboarding.TrainingEnvironment
 import com.ascend.core.model.onboarding.TrainingFrequency
+import com.ascend.linked.linkedTraining
 
 /** Humanize an enum constant name, e.g. RETURNING_FROM_INJURY -> "Returning from injury". */
 internal fun pretty(name: String): String = name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
@@ -314,7 +315,11 @@ fun PlanReviewStep(
     plan: InitialQuestPlan?,
 ) {
     ReviewLine("Name", draft.displayName.ifBlank { "Hunter" })
-    ReviewLine("Class", draft.selectedClassId?.let { pretty(it) } ?: "None")
+    if (linkedTraining) {
+        ReviewLine("Class", "Assigned from workouts · evolves with you")
+    } else {
+        ReviewLine("Class", draft.selectedClassId?.let { pretty(it) } ?: "None")
+    }
     ReviewLine("Primary goal", draft.primaryGoal?.displayName ?: "—")
     ReviewLine("Environment", draft.environment?.let { pretty(it.name) } ?: "—")
     ReviewLine(

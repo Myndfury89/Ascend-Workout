@@ -149,6 +149,8 @@ android {
     // load them from assets (JVM migration tests, no emulator). Scoped to the debug
     // build type so the schema JSONs never ship in the release APK.
     sourceSets {
+        getByName("debug").java.srcDir("src/standard/java")
+        getByName("release").java.srcDir("src/standard/java")
         getByName("debug") {
             assets.srcDir("$projectDir/schemas")
         }
@@ -174,6 +176,7 @@ ktlint {
 }
 
 dependencies {
+    add("betaImplementation", "androidx.health.connect:connect-client:1.1.0")
     // Core
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

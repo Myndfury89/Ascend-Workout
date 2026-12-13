@@ -23,6 +23,7 @@ import com.ascend.core.model.onboarding.ClassAffinityResult
 import com.ascend.core.model.onboarding.ONBOARDING_VERSION
 import com.ascend.core.model.onboarding.OnboardingState
 import com.ascend.core.model.onboarding.OnboardingStep
+import com.ascend.linked.linkedTraining
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -134,7 +135,7 @@ class OnboardingViewModel
                 persistProgress(from, to, skipped)
             }
             when (to) {
-                OnboardingStep.CLASS_AFFINITY -> computeAffinity()
+                OnboardingStep.CLASS_AFFINITY -> if (!linkedTraining) computeAffinity()
                 OnboardingStep.PLAN_REVIEW -> generatePlan()
                 else -> Unit
             }
@@ -210,7 +211,7 @@ class OnboardingViewModel
                 onboardingRepository.saveSafetyProfile(userId, category, ageClassifier.socialDefaults(category))
                 onboardingRepository.saveAssessment(draft.toAssessment(userId, category, now))
                 // Profile exists, so the awakening foreign key can be written before the selection.
-                saveClassSelection(state)
+                if (!linkedTraining) saveClassSelection(state)
                 state.affinity?.let { onboardingRepository.saveAffinity(userId, it, now) }
                 state.plan?.let { plan ->
                     onboardingRepository.savePlan(plan)

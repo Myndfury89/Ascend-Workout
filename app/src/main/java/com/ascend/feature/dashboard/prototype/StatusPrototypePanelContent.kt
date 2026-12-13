@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ascend.core.designsystem.theme.AttributeAccent
 import com.ascend.core.designsystem.theme.StatusPalette
+import com.ascend.linked.trainingName
 import kotlin.math.roundToInt
 
 private const val ATTRIBUTE_CEILING = 120f
@@ -97,7 +98,8 @@ internal fun IdentityBlock(
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 1.sp,
             )
-            Text("   ·   ${data.variant.displayName}", color = accent.copy(alpha = 0.9f), fontSize = 14.sp)
+            val path = trainingName(data.variant.displayName)
+            Text("   ·   $path", color = accent.copy(alpha = 0.9f), fontSize = 14.sp)
             data.secondaryVariant?.let {
                 Text("  /  ${it.displayName}", color = StatusPalette.textMuted, fontSize = 13.sp)
             }
@@ -120,7 +122,7 @@ internal fun ProgressionBars(
         BarRow("XP", "${data.playerXpInLevel} / ${data.playerXpForLevel}", xpFill, accent)
         Spacer(Modifier.height(12.dp))
         BarRow(
-            "${data.variant.displayName} · Lv ${data.classLevel}",
+            "${trainingName(data.variant.displayName)} · Lv ${data.classLevel}",
             "${data.classXpInLevel} / ${data.classXpForLevel}",
             classXpFill,
             accent.copy(alpha = 0.85f),

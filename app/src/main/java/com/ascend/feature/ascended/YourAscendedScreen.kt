@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ascend.feature.ascended.classsheet.ClassSheet
 import com.ascend.feature.ascended.model.BodyBase
 import com.ascend.feature.ascended.presentation.AscendedStatusField
+import com.ascend.linked.linkedTraining
 
 /*
  * The production "Your Ascended" page. Shows the player's figure — their real class art (berserker /
@@ -117,8 +118,10 @@ private fun AscendedContent(
         )
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onChangeClass) {
-                Text("Change class", color = INK)
+            if (!linkedTraining) {
+                OutlinedButton(onClick = onChangeClass) {
+                    Text("Change class", color = INK)
+                }
             }
             OutlinedButton(onClick = onChangeBaseForm) {
                 Text("Change base form", color = INK)

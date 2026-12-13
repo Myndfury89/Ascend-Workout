@@ -29,6 +29,8 @@ import com.ascend.R
 import com.ascend.core.designsystem.component.CenteredPlaceholder
 import com.ascend.core.model.Workout
 import com.ascend.core.model.WorkoutStatus
+import com.ascend.linked.LinkedTraining
+import com.ascend.linked.linkedTraining
 import java.text.DateFormat
 import java.util.Date
 
@@ -41,7 +43,7 @@ fun WorkoutScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     Box(modifier = modifier.fillMaxSize()) {
-        if (!state.isLoading && state.workouts.isEmpty()) {
+        if (!linkedTraining && !state.isLoading && state.workouts.isEmpty()) {
             CenteredPlaceholder(
                 title = stringResource(R.string.dest_workout),
                 message = stringResource(R.string.workout_empty),
@@ -51,6 +53,7 @@ fun WorkoutScreen(
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
             ) {
+                if (linkedTraining) item { LinkedTraining() }
                 item { PersonalBattle(state) }
                 items(state.workouts, key = { it.id }) { workout ->
                     Spacer(Modifier.height(12.dp))

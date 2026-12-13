@@ -190,7 +190,9 @@ private fun AddSetSection(
     onAddSet: (Exercise, Int, Double?) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var selected by remember(exercises) { mutableStateOf(exercises.firstOrNull()) }
+    var search by remember { mutableStateOf("") }
+    val choices = exercises.filter { !it.id.startsWith("session-") }
+    var selected by remember { mutableStateOf<Exercise?>(null) }
     var valueText by remember { mutableStateOf("") }
     var weightText by remember { mutableStateOf("") }
 
@@ -199,18 +201,29 @@ private fun AddSetSection(
 
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
-            value = selected?.name ?: stringResource(R.string.workout_pick_exercise),
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(stringResource(R.string.workout_exercise_label)) },
+            value = selected?.name ?: search,
+            onValueChange = {
+                selected = null
+                search = it
+                expanded = true
+            },
+            singleLine = true,
+            label = { Text("Search ${choices.size} exercises or categories") },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryEditable),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            exercises.forEach { exercise ->
+            val matches = choices.filter { "${it.name} ${it.category}".contains(search.trim(), ignoreCase = true) }
+            if (matches.isEmpty()) Text("No matches. Try a category like Cardio.")
+            matches.forEach { exercise ->
                 DropdownMenuItem(
                     text = { Text("${exercise.name}  ·  ${exercise.category}") },
                     onClick = {
+                        if (selected != exercise) {
+                            valueText = ""
+                            weightText = ""
+                        }
+                        search = ""
                         selected = exercise
                         expanded = false
                     },

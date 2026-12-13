@@ -14,6 +14,7 @@ import androidx.lifecycle.viewModelScope
 import com.ascend.core.common.LOCAL_USER_ID
 import com.ascend.core.domain.repository.OnboardingRepository
 import com.ascend.feature.onboarding.OnboardingScreen
+import com.ascend.linked.TrainingHost
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -50,6 +51,6 @@ fun AscendRoot(viewModel: RootGateViewModel = hiltViewModel()) {
         RootRoute.LOADING ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         RootRoute.ONBOARDING -> OnboardingScreen()
-        RootRoute.MAIN -> AscendApp()
+        RootRoute.MAIN -> TrainingHost { AscendApp() }
     }
 }

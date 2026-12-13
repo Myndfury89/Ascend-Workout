@@ -75,7 +75,6 @@ internal fun TrainingHost(content: @Composable () -> Unit) {
 @Composable
 internal fun LinkedTraining(setup: Boolean = false) {
     val model = active.current ?: hiltViewModel<TrainingModel>()
-    var open by rememberSaveable { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Text(model.identity ?: "Unbound")
@@ -86,12 +85,10 @@ internal fun LinkedTraining(setup: Boolean = false) {
             if (setup) {
                 Connections(model, true)
             } else {
-                Button(onClick = { open = true }) { Text("Settings · Connected apps") }
                 Text(if (model.linked) model.message else "Sync off · Add extra exercises in Workouts")
             }
         }
     }
-    if (open) Settings(model) { open = false }
 }
 
 @Composable

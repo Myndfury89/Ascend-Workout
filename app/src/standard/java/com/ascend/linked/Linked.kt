@@ -28,3 +28,7 @@ internal fun QuickEntry(model: com.ascend.feature.onboarding.OnboardingViewModel
 @Suppress("FunctionNaming", "UnusedParameter")
 @Composable
 internal fun TodayOverview(data: com.ascend.feature.dashboard.prototype.StatusPrototypeData) = Unit
+
+@Suppress("FunctionNaming")
+@Composable
+internal fun AccountHeader() = Unit

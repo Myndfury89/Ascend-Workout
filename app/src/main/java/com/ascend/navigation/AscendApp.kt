@@ -27,6 +27,7 @@ import com.ascend.feature.quests.ActiveQuestScreen
 import com.ascend.feature.quests.QuestsScreen
 import com.ascend.feature.workouts.LogWorkoutScreen
 import com.ascend.feature.workouts.WorkoutScreen
+import com.ascend.linked.AccountHeader
 
 @Composable
 fun AscendApp() {
@@ -35,6 +36,11 @@ fun AscendApp() {
     val currentDestination = backStackEntry?.destination
 
     Scaffold(
+        topBar = {
+            if (TopLevelDestination.entries.any { currentDestination?.hasRoute(it.route::class) == true }) {
+                AccountHeader()
+            }
+        },
         bottomBar = {
             NavigationBar {
                 TopLevelDestination.entries.forEach { destination ->

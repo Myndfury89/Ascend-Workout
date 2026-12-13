@@ -96,6 +96,19 @@ android {
             )
             buildConfigField("boolean", "COMMUNITY_ENABLED", communityEnabledField(default = false))
         }
+        create("beta") {
+            applicationIdSuffix = ".beta"
+            versionNameSuffix = "-beta"
+            isDebuggable = false
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+            // Keep sideloaded test sessions independent of any configured backend.
+            buildConfigField("String", "SUPABASE_URL", "\"\"")
+            buildConfigField("String", "SUPABASE_ANON_KEY", "\"\"")
+            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"\"")
+            buildConfigField("boolean", "COMMUNITY_ENABLED", "false")
+        }
         release {
             isMinifyEnabled = true
             buildConfigField("boolean", "COMMUNITY_ENABLED", communityEnabledField(default = false))

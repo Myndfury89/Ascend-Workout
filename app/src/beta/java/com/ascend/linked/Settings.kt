@@ -64,14 +64,17 @@ internal fun Settings(
         Profile(model, profile?.displayName.orEmpty()) { editing = false }
         return
     }
-    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(
+        onDismissRequest = close,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
         if (assistants) {
             Assistants(model) { assistants = false }
             return@Dialog
         }
         Column(
             Modifier.fillMaxSize().background(ground).systemBarsPadding()
-                .verticalScroll(rememberScrollState()).padding(18.dp),
+                .verticalScroll(rememberScrollState()).padding(18.dp).padding(bottom = 56.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = close) { Text("‹  Back", color = blue) }
@@ -80,17 +83,22 @@ internal fun Settings(
             Group("ACCOUNT") {
                 Setting("Profile", profile?.displayName ?: "…") { editing = profile != null }
             }
-            Preferences(model)
-            ConnectedApps(model) { assistants = true }
-            Group("HEALTH CONNECT") { Connections(model, false) }
             Group("YOUR CLASS") {
                 Text(model.identity ?: "Unbound", color = blue, fontSize = 20.sp)
                 Text(
-                    "One vote per training day. Your most frequent path over up to 28 days sets your class. " +
-                        "A tie keeps your current class. General workouts count toward Guardian.",
+                    "Each training day counts once. Your most common training style over the last 28 days " +
+                        "determines your class. A tie keeps your current class.",
+                    color = ink,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "General workouts count toward Guardian.",
                     color = ink,
                 )
             }
+            Preferences(model)
+            ConnectedApps(model) { assistants = true }
+            Group("HEALTH CONNECT") { Connections(model, false) }
         }
     }
 }

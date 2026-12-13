@@ -88,7 +88,7 @@ internal fun Assistants(
     val preview = if (include && report != null) "$prompt\n\n$report" else prompt
     Column(
         Modifier.fillMaxSize().background(ground).systemBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(20.dp),
+            .verticalScroll(rememberScrollState()).padding(20.dp).padding(bottom = 56.dp),
     ) {
         TextButton(onClick = back) { Text("‹  Settings", color = blue) }
         Text("AI assistants", fontSize = 26.sp, color = ink)

@@ -11,9 +11,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Text
@@ -24,7 +21,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -77,7 +73,7 @@ internal fun TrainingHost(content: @Composable () -> Unit) {
 @Composable
 internal fun LinkedTraining(setup: Boolean = false) {
     val model = active.current ?: hiltViewModel<TrainingModel>()
-    var open by remember { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Text(model.identity ?: "Unbound")
@@ -93,22 +89,11 @@ internal fun LinkedTraining(setup: Boolean = false) {
             }
         }
     }
-    if (open) {
-        AlertDialog(
-            onDismissRequest = { open = false },
-            title = { Text("Connected apps") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Connections(model, false)
-                }
-            },
-            confirmButton = { TextButton(onClick = { open = false }) { Text("Done") } },
-        )
-    }
+    if (open) Settings(model) { open = false }
 }
 
 @Composable
-private fun Connections(
+internal fun Connections(
     model: TrainingModel,
     setup: Boolean,
 ) {

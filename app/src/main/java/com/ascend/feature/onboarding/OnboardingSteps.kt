@@ -315,11 +315,7 @@ fun PlanReviewStep(
     plan: InitialQuestPlan?,
 ) {
     ReviewLine("Name", draft.displayName.ifBlank { "Hunter" })
-    if (linkedTraining) {
-        ReviewLine("Class", "Assigned from workouts · evolves with you")
-    } else {
-        ReviewLine("Class", draft.selectedClassId?.let { pretty(it) } ?: "None")
-    }
+    ReviewLine("Class", classReview(draft))
     ReviewLine("Primary goal", draft.primaryGoal?.displayName ?: "—")
     ReviewLine("Environment", draft.environment?.let { pretty(it.name) } ?: "—")
     ReviewLine(
@@ -365,3 +361,10 @@ private fun ReviewLine(
 }
 
 private fun <T> Set<T>.toggle(item: T): Set<T> = if (item in this) this - item else this + item
+
+private fun classReview(draft: OnboardingDraft): String =
+    if (linkedTraining) {
+        "Assigned from workouts · evolves with you"
+    } else {
+        draft.selectedClassId?.let { pretty(it) } ?: "None"
+    }

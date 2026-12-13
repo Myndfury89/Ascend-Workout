@@ -1,6 +1,7 @@
 package com.ascend.linked
 
 import android.app.Application
+import android.content.Intent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,12 +11,15 @@ import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ascend.core.common.LOCAL_USER_ID
+import com.ascend.core.common.WeightUnit
 import com.ascend.core.database.AscendDatabase
+import com.ascend.core.designsystem.motion.ReducedMotionController
 import com.ascend.core.domain.classes.AwakeningSource
 import com.ascend.core.domain.classes.ClassAwakeningRepository
 import com.ascend.core.domain.classes.TrainingDay
 import com.ascend.core.domain.classes.TrainingPaths
 import com.ascend.core.domain.repository.ClassRepository
+import com.ascend.core.domain.repository.PlayerRepository
 import com.ascend.core.domain.repository.WorkoutRepository
 import com.ascend.core.model.AttributeType
 import com.ascend.core.model.ClassChangeSource
@@ -57,13 +61,31 @@ internal class TrainingModel
     @Inject
     constructor(
         private val app: Application,
+        private val player: PlayerRepository,
+        private val controller: ReducedMotionController,
         private val db: AscendDatabase,
         private val workouts: WorkoutRepository,
         private val classes: ClassRepository,
         private val awakenings: ClassAwakeningRepository,
     ) : ViewModel() {
+        val units = player.observeWeightUnit(LOCAL_USER_ID)
+        val motion = controller.observe()
+        var sources by mutableStateOf(emptyMap<String, Int>())
+            private set
+
+        fun setUnit(unit: WeightUnit) = viewModelScope.launch { player.setWeightUnit(LOCAL_USER_ID, unit) }
+
+        fun reduceMotion(value: Boolean) = viewModelScope.launch { controller.setInAppReducedMotion(value) }
+
+        fun openHealthSettings() {
+            val intent = Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
+            runCatching { app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                .onFailure { message = "Open Health Connect in Android settings." }
+        }
+
         private val prefs = app.getSharedPreferences("training_sources", 0)
         private val lock = Mutex()
+        private var immediate = prefs.getBoolean("immediate", false)
         private val joined = prefs.getLong("joined", System.currentTimeMillis())
         var linked by mutableStateOf(prefs.getBoolean("linked", false))
             private set
@@ -78,8 +100,11 @@ internal class TrainingModel
         }
 
         fun disconnect() {
+            sources = emptyMap()
             linked = false
             history = false
+            immediate = false
+            prefs.edit().putBoolean("immediate", false).apply()
             prefs.edit().putBoolean("linked", false).putBoolean("history", false).apply()
             message = "Sync off. Saved workouts remain on this phone."
         }
@@ -116,8 +141,12 @@ internal class TrainingModel
                 val past = history
                 val records = client.sessions(if (past) 0 else joined)
                 if (!linked || past != history) return
-                val sources =
-                    records.groupingBy { it.source() }.eachCount().entries.joinToString { "${it.key} · ${it.value}" }
+                if (past && !setup && !prefs.getBoolean("assessed", false)) {
+                    immediate = records.isNotEmpty()
+                    prefs.edit().putBoolean("assessed", true).putBoolean("immediate", immediate).apply()
+                }
+                sources = records.groupingBy { it.source() }.eachCount()
+                val summary = sources.entries.joinToString { "${it.key} · ${it.value}" }
                 val added =
                     if (setup) {
                         "Import after setup"
@@ -130,7 +159,7 @@ internal class TrainingModel
                     if (records.isEmpty()) {
                         "No shared sessions yet. Check Exercise sharing in your source app, or log a workout."
                     } else {
-                        "$sources · $added"
+                        "$summary · $added"
                     }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -149,7 +178,7 @@ internal class TrainingModel
                     item.id to Path.entries.firstOrNull { it.tag in item.tags }?.name?.lowercase()
                 }.mapNotNull { (id, path) -> path?.let { id to it } }.toMap()
             val votes = logs().mapNotNull { it.vote(paths) }
-            val next = TrainingPaths.assign(votes, LocalDate.now(), current, history)
+            val next = TrainingPaths.assign(votes, LocalDate.now(), current, immediate)
             if (next != null && current != next && classes.definition(next)?.enabled == true) {
                 awakenings.awaken(LOCAL_USER_ID, next, AwakeningSource.BUILD_AFFINITY)
                 classes.setClasses(LOCAL_USER_ID, next, null, "Training days", ClassChangeSource.SYSTEM)

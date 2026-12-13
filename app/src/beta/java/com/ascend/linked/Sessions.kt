@@ -22,14 +22,16 @@ internal fun Session.kind(): Pair<String, Path> =
         Session.EXERCISE_TYPE_BOXING, Session.EXERCISE_TYPE_MARTIAL_ARTS -> "Combat" to Path.FIGHTER
         Session.EXERCISE_TYPE_HIGH_INTENSITY_INTERVAL_TRAINING -> "Intervals" to Path.ASSASSIN
         Session.EXERCISE_TYPE_YOGA, Session.EXERCISE_TYPE_STRETCHING,
-        Session.EXERCISE_TYPE_GUIDED_BREATHING, Session.EXERCISE_TYPE_PILATES -> "Mobility" to Path.MAGE
+        Session.EXERCISE_TYPE_GUIDED_BREATHING, Session.EXERCISE_TYPE_PILATES,
+        -> "Mobility" to Path.MAGE
         Session.EXERCISE_TYPE_RUNNING, Session.EXERCISE_TYPE_RUNNING_TREADMILL -> "Run" to Path.RANGER
         Session.EXERCISE_TYPE_BIKING, Session.EXERCISE_TYPE_BIKING_STATIONARY -> "Cycling" to Path.RANGER
         Session.EXERCISE_TYPE_WALKING, Session.EXERCISE_TYPE_HIKING -> "Walk" to Path.RANGER
         Session.EXERCISE_TYPE_SWIMMING_POOL, Session.EXERCISE_TYPE_SWIMMING_OPEN_WATER -> "Swim" to Path.RANGER
         Session.EXERCISE_TYPE_ROWING, Session.EXERCISE_TYPE_ROWING_MACHINE,
         Session.EXERCISE_TYPE_ELLIPTICAL, Session.EXERCISE_TYPE_STAIR_CLIMBING,
-        Session.EXERCISE_TYPE_STAIR_CLIMBING_MACHINE -> "Cardio" to Path.RANGER
+        Session.EXERCISE_TYPE_STAIR_CLIMBING_MACHINE,
+        -> "Cardio" to Path.RANGER
         else -> "General training" to Path.GUARDIAN
     }
 

@@ -1,0 +1,121 @@
+@file:Suppress("FunctionNaming")
+
+package com.ascend.linked
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ascend.core.common.WeightUnit
+
+private val ink = Color(0xFFF2F3FA)
+private val muted = Color(0xFFACB3C9)
+private val blue = Color(0xFF8EB9FF)
+
+@Composable
+internal fun Settings(
+    model: TrainingModel,
+    close: () -> Unit,
+) {
+    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.fillMaxSize().background(Color(0xFF12141C)).systemBarsPadding()
+                .verticalScroll(rememberScrollState()).padding(18.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = close) { Text("‹  Back", color = blue) }
+                Text("Settings", color = ink, fontSize = 22.sp)
+            }
+            Preferences(model)
+            Group("CONNECTED APPS") {
+                Setting("Health Connect", if (model.linked) "Sync on" else "Sync off") { model.openHealthSettings() }
+                listOf("JEFIT", "Samsung Health", "Fitbit").forEach { name ->
+                    val count = model.sources[name]
+                    Setting(name, count?.let { "$it shared" } ?: "No data") { model.openHealthSettings() }
+                }
+                model.sources.filterKeys { it !in setOf("JEFIT", "Samsung Health", "Fitbit") }.forEach { (name, n) ->
+                    Setting(name, "$n shared") { model.openHealthSettings() }
+                }
+                Setting("Watch or another app", "Manage") { model.openHealthSettings() }
+            }
+            Text("Rows open Android sharing settings. Counts show sessions read at last sync.", color = muted)
+            Group("WORKOUT ACCESS") { Connections(model, false) }
+            Group("YOUR CLASS") {
+                Text(model.identity ?: "Unbound", color = blue, fontSize = 20.sp)
+                Text(
+                    "One vote per training day. Your most frequent path over up to 28 days sets your class. " +
+                        "A tie keeps your current class. General workouts count toward Guardian.",
+                    color = ink,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Preferences(model: TrainingModel) {
+    val unit by remember(model) { model.units }.collectAsStateWithLifecycle(initialValue = null)
+    val motion by remember(model) { model.motion }.collectAsStateWithLifecycle(initialValue = null)
+    Group("PREFERENCES") {
+        Setting("Weight unit", unit?.symbol ?: "…") {
+            model.setUnit(if (unit == WeightUnit.POUNDS) WeightUnit.KILOGRAMS else WeightUnit.POUNDS)
+        }
+        Setting("Reduce motion", if (motion?.inApp == true) "On" else "Off") {
+            model.reduceMotion(motion?.inApp != true)
+        }
+    }
+}
+
+@Composable
+private fun Group(
+    label: String,
+    content: @Composable () -> Unit,
+) {
+    Spacer(Modifier.height(22.dp))
+    Text(label, color = muted, fontSize = 12.sp, letterSpacing = 1.sp)
+    Spacer(Modifier.height(8.dp))
+    Column(Modifier.fillMaxWidth().background(Color(0xFF080B12), RoundedCornerShape(14.dp)).padding(14.dp)) {
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides ink) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun Setting(
+    title: String,
+    value: String,
+    action: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = action).padding(vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, Modifier.weight(1f), color = ink)
+        Text("$value   ›", color = blue)
+    }
+    HorizontalDivider(color = Color(0xFF202432))
+}

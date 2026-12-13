@@ -1,5 +1,6 @@
 package com.ascend.core.data.mapper
 
+import com.ascend.core.common.workoutTitle
 import com.ascend.core.database.entity.ExerciseEntity
 import com.ascend.core.database.relation.SetWithExercise
 import com.ascend.core.database.relation.WorkoutWithSets
@@ -50,7 +51,7 @@ fun WorkoutWithSets.toDomain(): Workout =
     Workout(
         id = workout.id,
         userId = workout.userId,
-        title = workout.title,
+        title = workoutTitle(workout.id, workout.title),
         notes = workout.notes,
         difficulty = workout.difficulty.toEnum(Difficulty.MODERATE),
         status = workout.status.toEnum(WorkoutStatus.IN_PROGRESS),

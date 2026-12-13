@@ -12,12 +12,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +53,7 @@ internal fun TodayOverview(data: StatusPrototypeData) {
     var detail by remember { mutableStateOf("") }
     val path = model.identity ?: "Unbound"
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp)) {
+        AccountShortcuts(model)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("TODAY", color = muted, letterSpacing = 2.sp)
             Text("$path  ·  Lv ${data.level}", color = ink, fontWeight = FontWeight.Bold)
@@ -100,4 +107,23 @@ private fun Gauge(
         }
         Text(label, color = muted, fontSize = 12.sp)
     }
+}
+
+@Composable
+internal fun AccountShortcuts(model: TrainingModel) {
+    val profile by model.profile.collectAsStateWithLifecycle(initialValue = null)
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedButton(onClick = { editing = true }, modifier = Modifier.weight(1f), enabled = profile != null) {
+            Icon(Icons.Filled.Person, contentDescription = null, tint = blue)
+            Text("Profile", Modifier.padding(start = 6.dp), color = ink)
+        }
+        OutlinedButton(onClick = { settings = true }, modifier = Modifier.weight(1f)) {
+            Icon(Icons.Filled.Settings, contentDescription = null, tint = blue)
+            Text("Settings", Modifier.padding(start = 6.dp), color = ink)
+        }
+    }
+    if (editing && profile != null) Profile(model, profile?.displayName.orEmpty()) { editing = false }
+    if (settings) Settings(model) { settings = false }
 }

@@ -5,6 +5,7 @@ import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.room.withTransaction
 import com.ascend.core.common.LOCAL_USER_ID
+import com.ascend.core.common.workoutSourceName
 import com.ascend.core.database.AscendDatabase
 import com.ascend.core.database.entity.WorkoutEntity
 import com.ascend.core.database.entity.WorkoutSetEntity
@@ -35,14 +36,7 @@ internal fun Session.kind(): Pair<String, Path> =
         else -> "General training" to Path.GUARDIAN
     }
 
-internal fun Session.source(): String =
-    when (val origin = metadata.dataOrigin.packageName) {
-        "com.sec.android.app.shealth" -> "Samsung Health"
-        "com.jefit.jefit" -> "JEFIT"
-        "com.strava" -> "Strava"
-        "com.fitbit.FitbitMobile" -> "Fitbit"
-        else -> origin
-    }
+internal fun Session.source(): String = workoutSourceName(metadata.dataOrigin.packageName)
 
 private const val HISTORY_DAYS = 28L
 

@@ -51,6 +51,7 @@ fun WorkoutScreen(
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
             ) {
+                item { PersonalBattle(state) }
                 items(state.workouts, key = { it.id }) { workout ->
                     Spacer(Modifier.height(12.dp))
                     WorkoutListCard(workout)

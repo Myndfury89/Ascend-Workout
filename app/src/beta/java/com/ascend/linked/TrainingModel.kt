@@ -19,6 +19,7 @@ import com.ascend.core.domain.classes.ClassAwakeningRepository
 import com.ascend.core.domain.classes.TrainingDay
 import com.ascend.core.domain.classes.TrainingPaths
 import com.ascend.core.domain.repository.ClassRepository
+import com.ascend.core.domain.repository.OnboardingRepository
 import com.ascend.core.domain.repository.PlayerRepository
 import com.ascend.core.domain.repository.WorkoutRepository
 import com.ascend.core.model.AttributeType
@@ -62,6 +63,7 @@ internal class TrainingModel
     constructor(
         private val app: Application,
         private val player: PlayerRepository,
+        private val onboarding: OnboardingRepository,
         private val controller: ReducedMotionController,
         private val db: AscendDatabase,
         private val workouts: WorkoutRepository,
@@ -70,8 +72,11 @@ internal class TrainingModel
     ) : ViewModel() {
         val profile = db.playerDao().observeProfile(LOCAL_USER_ID)
 
-        suspend fun saveName(name: String) =
+        suspend fun saveName(name: String) {
             db.playerDao().updateDisplayName(LOCAL_USER_ID, name, System.currentTimeMillis())
+        }
+
+        suspend fun measurements() = onboarding.getAssessment(LOCAL_USER_ID)?.bodyMetrics
 
         val units = player.observeWeightUnit(LOCAL_USER_ID)
         val motion = controller.observe()

@@ -115,6 +115,11 @@ internal fun Connections(
     Text("Enable sharing of Exercise in that app’s Health Connect settings. Only shared sessions can appear.")
     Text(NOTICE)
     if (HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE) {
+        if (!setup) {
+            Toggle("Sync workouts", model.linked) { on ->
+                if (on) connect(false) else model.disconnect()
+            }
+        }
         if (model.linked) {
             Text(if (model.history) "Past 28 days + new workouts" else "New workouts only")
             Button(onClick = { model.refresh(setup) }) { Text(if (setup) "Check workouts" else "Sync now") }
@@ -123,13 +128,15 @@ internal fun Connections(
             }
         } else {
             Button(onClick = { connect(true) }) { Text("Connect and use past 28 days") }
-            TextButton(onClick = { connect(false) }) { Text("Connect for new workouts only") }
+            if (setup) {
+                TextButton(onClick = { connect(false) }) { Text("Connect for new workouts only") }
+            }
         }
         TextButton(onClick = {
             val intent = Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
             runCatching { context.startActivity(intent) }
                 .onFailure { model.message = "Open Health Connect in Settings." }
-        }) { Text("Health Connect settings") }
+        }) { Text("Manage data and access") }
     } else {
         Text("Health Connect unavailable. Install or update it on a supported phone, or log manually.")
         TextButton(onClick = {
@@ -138,8 +145,8 @@ internal fun Connections(
                 .onFailure { model.message = "Search Google Play for Health Connect." }
         }) { Text("Find Health Connect") }
     }
-    if (setup || model.linked) {
-        TextButton(onClick = model::disconnect) { Text(if (setup) "Start fresh · manual only" else "Stop syncing") }
+    if (setup) {
+        TextButton(onClick = model::disconnect) { Text("Start fresh · manual only") }
     }
     Text(model.message)
 }

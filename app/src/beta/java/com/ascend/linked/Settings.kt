@@ -16,11 +16,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -31,7 +33,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ascend.core.common.HeightUnits
 import com.ascend.core.common.WeightUnit
+import com.ascend.core.common.WeightUnits
+import com.ascend.core.model.onboarding.BodyMetrics
 
 internal val ground = Color(0xFF12141C)
 internal val ink = Color(0xFFF2F3FA)
@@ -62,8 +67,8 @@ internal fun Settings(
                 Setting("Profile", profile?.displayName ?: "…") { editing = profile != null }
             }
             Preferences(model)
+            Group("HEALTH CONNECT") { Connections(model, false) }
             Group("CONNECTED APPS") {
-                Setting("Health Connect", if (model.linked) "Sync on" else "Sync off") { model.openHealthSettings() }
                 listOf("JEFIT", "Samsung Health", "Fitbit").forEach { name ->
                     val count = model.sources[name]
                     Setting(name, count?.let { "$it shared" } ?: "No data") { model.openHealthSettings() }
@@ -74,7 +79,6 @@ internal fun Settings(
                 Setting("Watch or another app", "Manage") { model.openHealthSettings() }
             }
             Text("Rows open Android sharing settings. Counts show sessions read at last sync.", color = muted)
-            Group("WORKOUT ACCESS") { Connections(model, false) }
             Group("YOUR CLASS") {
                 Text(model.identity ?: "Unbound", color = blue, fontSize = 20.sp)
                 Text(
@@ -91,13 +95,26 @@ internal fun Settings(
 private fun Preferences(model: TrainingModel) {
     val unit by remember(model) { model.units }.collectAsStateWithLifecycle(initialValue = null)
     val motion by remember(model) { model.motion }.collectAsStateWithLifecycle(initialValue = null)
-    Group("PREFERENCES") {
-        Setting("Weight unit", unit?.symbol ?: "…") {
+    val metrics by produceState<BodyMetrics?>(null) { value = model.measurements() }
+    Group("UNITS") {
+        val selected = unit ?: WeightUnit.KILOGRAMS
+        val height = metrics?.heightCm?.let { HeightUnits.format(it, selected.measurementSystem) }
+        val weight = metrics?.currentWeightKg?.let { WeightUnits.format(it, selected) }
+        val imperial = selected == WeightUnit.POUNDS
+        Setting("Height", height ?: if (imperial) "Feet & inches" else "Centimetres") {
+            model.setUnit(if (imperial) WeightUnit.KILOGRAMS else WeightUnit.POUNDS)
+        }
+        Setting("Weight", weight ?: selected.displayName) {
             model.setUnit(if (unit == WeightUnit.POUNDS) WeightUnit.KILOGRAMS else WeightUnit.POUNDS)
         }
-        Setting("Reduce motion", if (motion?.inApp == true) "On" else "Off") {
-            model.reduceMotion(motion?.inApp != true)
-        }
+        Text("Height and weight switch together. Measurements come from setup.", color = muted)
+    }
+    Group("DISPLAY") {
+        Toggle("Reduce motion", motion?.inApp == true) { model.reduceMotion(it) }
+    }
+    Group("TRACKING") {
+        Text("Exercise sessions only", color = ink)
+        Text("Sync runs when you return to the app or tap Sync now. No GPS or background tracking.", color = muted)
     }
 }
 
@@ -130,4 +147,16 @@ private fun Setting(
         Text("$value   ›", color = blue)
     }
     HorizontalDivider(color = Color(0xFF202432))
+}
+
+@Composable
+internal fun Toggle(
+    title: String,
+    enabled: Boolean,
+    change: (Boolean) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), color = ink)
+        Switch(checked = enabled, onCheckedChange = change)
+    }
 }

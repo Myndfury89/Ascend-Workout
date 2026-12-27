@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ascend.core.designsystem.component.DeviceStorageNotice
 import com.ascend.core.designsystem.component.WeightUnitSelector
 import com.ascend.core.model.onboarding.ActivityDomain
 import com.ascend.core.model.onboarding.ActivityPreference
@@ -346,6 +347,14 @@ fun PlanReviewStep(
             }
         }
     }
+    // Persistent on-device storage notice, directly above the final "Begin Ascending" action so it is
+    // seen before the first profile is ever created.
+    Spacer(Modifier.height(20.dp))
+    DeviceStorageNotice(
+        containerColor = OnboardingPalette.card,
+        borderColor = OnboardingPalette.cardBorder,
+        textColor = OnboardingPalette.textMuted,
+    )
 }
 
 @Composable

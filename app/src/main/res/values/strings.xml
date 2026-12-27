@@ -46,6 +46,8 @@
     <string name="workout_exercise_label">Exercise</string>
     <string name="workout_pick_exercise">Pick an exercise</string>
     <string name="workout_value_label">Amount</string>
+    <string name="workout_time_label">Time (mm:ss)</string>
+    <string name="workout_time_helper">Optional. Used for pace.</string>
     <string name="workout_weight_label">Weight</string>
     <string name="workout_weight_unit_label">Weight unit</string>
     <string name="workout_weight_unit_helper">Changes how weights are displayed. Your stored workout data will not be altered.</string>

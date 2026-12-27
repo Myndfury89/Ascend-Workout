@@ -49,6 +49,7 @@ import com.ascend.core.designsystem.component.QuickProgressButton
 import com.ascend.core.designsystem.component.WeightUnitSelector
 import com.ascend.core.model.Difficulty
 import com.ascend.core.model.Exercise
+import com.ascend.core.model.ObjectiveType
 import com.ascend.core.model.WorkoutSet
 
 @Composable
@@ -84,7 +85,7 @@ internal fun LogWorkoutContent(
     onBack: () -> Unit,
     onTitleChange: (String) -> Unit,
     onDifficultyChange: (Difficulty) -> Unit,
-    onAddSet: (Exercise, Int, Double?) -> Unit,
+    onAddSet: (Exercise, Int, Double?, Long?) -> Unit,
     onDeleteSet: (String) -> Unit,
     onFinish: () -> Unit,
     onDismissCompletion: () -> Unit,
@@ -187,12 +188,13 @@ internal fun LogWorkoutContent(
 private fun AddSetSection(
     exercises: List<Exercise>,
     weightUnit: WeightUnit,
-    onAddSet: (Exercise, Int, Double?) -> Unit,
+    onAddSet: (Exercise, Int, Double?, Long?) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var selected by remember(exercises) { mutableStateOf(exercises.firstOrNull()) }
     var valueText by remember { mutableStateOf("") }
     var weightText by remember { mutableStateOf("") }
+    var timeText by remember(selected?.id) { mutableStateOf("") }
 
     Text(stringResource(R.string.workout_add_set), style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(8.dp))
@@ -221,6 +223,8 @@ private fun AddSetSection(
 
     val exercise = selected
     val weighted = exercise?.isWeighted == true
+    val isDistance = exercise?.measurementType == ObjectiveType.DISTANCE
+    val timeInput = TimeInputParser.parse(timeText)
     Spacer(Modifier.height(8.dp))
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
@@ -241,19 +245,40 @@ private fun AddSetSection(
                 modifier = Modifier.width(120.dp),
             )
         }
+        // Optional pace time, only for DISTANCE exercises (Running / Rowing). Blank = distance-only.
+        if (isDistance) {
+            OutlinedTextField(
+                value = timeText,
+                onValueChange = { timeText = it },
+                label = { Text(stringResource(R.string.workout_time_label)) },
+                isError = timeInput is TimeInput.Invalid,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                modifier = Modifier.width(120.dp),
+            )
+        }
+    }
+    if (isDistance) {
+        Text(
+            stringResource(R.string.workout_time_helper),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 
     Spacer(Modifier.height(8.dp))
     val parsedValue = valueText.toIntOrNull()
     QuickProgressButton(
         label = stringResource(R.string.workout_add_set),
-        enabled = exercise != null && parsedValue != null && parsedValue > 0,
+        enabled = exercise != null && parsedValue != null && parsedValue > 0 && timeInput !is TimeInput.Invalid,
         onClick = {
             val ex = exercise ?: return@QuickProgressButton
             val v = parsedValue ?: return@QuickProgressButton
-            onAddSet(ex, v, weightText.toDoubleOrNull())
+            val duration = if (isDistance) (timeInput as? TimeInput.Seconds)?.value else null
+            onAddSet(ex, v, weightText.toDoubleOrNull(), duration)
             valueText = ""
             weightText = ""
+            timeText = ""
         },
     )
 }
@@ -272,8 +297,15 @@ private fun LoggedSetRow(
     ) {
         // Weight is stored canonically in kg; render it in the selected display unit.
         val weightSuffix = set.weight?.let { " @ ${WeightUnits.format(it, weightUnit)}" }.orEmpty()
+        // Distance sets may carry an optional pace time (K10); surface it so the player
+        // can see that pace was captured.
+        val timeSuffix =
+            set.durationSeconds
+                ?.takeIf { set.distance != null && it > 0L }
+                ?.let { " in ${TimeInputParser.format(it)}" }
+                .orEmpty()
         Text(
-            "Set ${index + 1}: ${set.exerciseName} — ${set.volume.toInt()} ${set.unit}$weightSuffix",
+            "Set ${index + 1}: ${set.exerciseName} — ${set.volume.toInt()} ${set.unit}$timeSuffix$weightSuffix",
             style = MaterialTheme.typography.bodyLarge,
         )
         IconButton(onClick = onDelete) {

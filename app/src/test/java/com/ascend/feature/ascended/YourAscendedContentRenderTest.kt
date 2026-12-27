@@ -151,9 +151,9 @@ class YourAscendedContentRenderTest {
                     state =
                         YourAscendedUiState(
                             loading = false,
-                            // Guardian has no production figure yet (PR 8 / X3), so the figure stays neutral …
+                            // Title and figure are independent: even with no resolved figure class, …
                             figureClass = null,
-                            // … but the title must read the class name, not "Unbound".
+                            // … the title must read the class name, not "Unbound".
                             className = "Guardian",
                             bodyBase = BodyBase.MALE,
                             needsBodyBaseChoice = false,

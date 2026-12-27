@@ -17,6 +17,38 @@ object FakeStatusPrototype {
                 listOf(a("Strength", 71), a("Endurance", 63), a("Agility", 82), a("Discipline", 94), a("Recovery", 66))
             StatusClassVariant.MAGE ->
                 listOf(a("Strength", 49), a("Endurance", 97), a("Agility", 60), a("Discipline", 74), a("Recovery", 88))
+            StatusClassVariant.ASSASSIN ->
+                listOf(
+                    a("Strength", value = 58),
+                    a("Endurance", value = 66),
+                    a("Agility", value = 95),
+                    a("Discipline", value = 72),
+                    a("Recovery", value = 61),
+                )
+            StatusClassVariant.FIGHTER ->
+                listOf(
+                    a("Strength", value = 84),
+                    a("Endurance", value = 79),
+                    a("Agility", value = 70),
+                    a("Discipline", value = 68),
+                    a("Recovery", value = 64),
+                )
+            StatusClassVariant.RANGER ->
+                listOf(
+                    a("Strength", value = 62),
+                    a("Endurance", value = 90),
+                    a("Agility", value = 86),
+                    a("Discipline", value = 65),
+                    a("Recovery", value = 70),
+                )
+            StatusClassVariant.GUARDIAN ->
+                listOf(
+                    a("Strength", value = 80),
+                    a("Endurance", value = 88),
+                    a("Agility", value = 52),
+                    a("Discipline", value = 83),
+                    a("Recovery", value = 72),
+                )
             StatusClassVariant.NEUTRAL ->
                 listOf(a("Strength", 42), a("Endurance", 40), a("Agility", 38), a("Discipline", 45), a("Recovery", 41))
         }
@@ -43,6 +75,10 @@ object FakeStatusPrototype {
                     StatusClassVariant.MAGE -> StatusClassVariant.MONK
                     StatusClassVariant.BERSERKER -> StatusClassVariant.MAGE
                     StatusClassVariant.MONK -> StatusClassVariant.MAGE
+                    StatusClassVariant.ASSASSIN -> StatusClassVariant.RANGER
+                    StatusClassVariant.FIGHTER -> StatusClassVariant.GUARDIAN
+                    StatusClassVariant.RANGER -> StatusClassVariant.ASSASSIN
+                    StatusClassVariant.GUARDIAN -> StatusClassVariant.FIGHTER
                     StatusClassVariant.NEUTRAL -> StatusClassVariant.BERSERKER
                 }
             }
@@ -88,6 +124,10 @@ object FakeStatusPrototype {
             StatusClassVariant.BERSERKER -> "Increase load to 65 kg (double progression met)"
             StatusClassVariant.MONK -> "Advance to decline push-ups (variation ready)"
             StatusClassVariant.MAGE -> "Extend Zone-2 to 40 min (pace held, effort easy)"
+            StatusClassVariant.ASSASSIN -> "Add tempo singles (bar speed strong, form crisp)"
+            StatusClassVariant.FIGHTER -> "Shorten rest to 90 s (work capacity trending up)"
+            StatusClassVariant.RANGER -> "Add a tempo interval block (aerobic base holding)"
+            StatusClassVariant.GUARDIAN -> "Add a loaded carry finisher (bracing solid)"
             StatusClassVariant.NEUTRAL -> "Add a working set (three strong sessions logged)"
         }
 
@@ -96,6 +136,10 @@ object FakeStatusPrototype {
             StatusClassVariant.BERSERKER -> "Heavy pressing — double progression"
             StatusClassVariant.MONK -> "Push-up variation ladder"
             StatusClassVariant.MAGE -> "Zone-2 duration builds"
+            StatusClassVariant.ASSASSIN -> "Explosive singles — bar speed"
+            StatusClassVariant.FIGHTER -> "Mixed-modal conditioning rounds"
+            StatusClassVariant.RANGER -> "Tempo intervals — aerobic base"
+            StatusClassVariant.GUARDIAN -> "Loaded carries — bracing strength"
             StatusClassVariant.NEUTRAL -> "Foundational conditioning"
         }
 

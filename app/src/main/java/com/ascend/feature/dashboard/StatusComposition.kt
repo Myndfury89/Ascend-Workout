@@ -63,6 +63,11 @@ object StatusComposition {
             "berserker" -> StatusClassVariant.BERSERKER
             "monk" -> StatusClassVariant.MONK
             "mage" -> StatusClassVariant.MAGE
+            "assassin" -> StatusClassVariant.ASSASSIN
+            "fighter" -> StatusClassVariant.FIGHTER
+            "ranger" -> StatusClassVariant.RANGER
+            "guardian" -> StatusClassVariant.GUARDIAN
+            // null, unknown ids, and the retired `magician` all stay Neutral.
             else -> StatusClassVariant.NEUTRAL
         }
 

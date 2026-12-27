@@ -13,6 +13,10 @@ enum class StatusSigilVariant(val core: Color) {
     BERSERKER(Color(0xFFE8A33D)),
     MONK(Color(0xFF3FD9C7)),
     MAGE(Color(0xFF9B8CFF)),
+    ASSASSIN(Color(color = 0xFFD10D8B)), // Nightshade
+    FIGHTER(Color(color = 0xFFB7C5D8)), // steel
+    RANGER(Color(color = 0xFF5ECF9A)), // jade
+    GUARDIAN(Color(color = 0xFFE0C36A)), // gold
     ;
 
     companion object {
@@ -22,6 +26,10 @@ enum class StatusSigilVariant(val core: Color) {
                 StatusClassVariant.BERSERKER -> BERSERKER
                 StatusClassVariant.MONK -> MONK
                 StatusClassVariant.MAGE -> MAGE
+                StatusClassVariant.ASSASSIN -> ASSASSIN
+                StatusClassVariant.FIGHTER -> FIGHTER
+                StatusClassVariant.RANGER -> RANGER
+                StatusClassVariant.GUARDIAN -> GUARDIAN
             }
     }
 }

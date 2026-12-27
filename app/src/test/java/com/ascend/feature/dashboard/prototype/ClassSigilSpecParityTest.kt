@@ -2,12 +2,14 @@ package com.ascend.feature.dashboard.prototype
 
 import com.ascend.core.designsystem.sigil.ClassKey
 import com.ascend.core.designsystem.sigil.ClassSigilCatalog
+import com.ascend.core.designsystem.sigil.SigilClassStyleCatalog
 import com.ascend.core.designsystem.sigil.StatusClassVariant
 import com.ascend.core.designsystem.sigil.classKey
 import com.ascend.core.designsystem.sigil.prototypeVariantOrNull
 import com.ascend.core.designsystem.sigil.statusVariant
 import com.ascend.core.designsystem.theme.StatusPalette
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 /** Guards that the data catalog reproduces the pre-refactor `accentBlend` colour choices exactly. */
@@ -20,10 +22,25 @@ class ClassSigilSpecParityTest {
     }
 
     @Test
-    fun `classes without a prototype variant ride on neutral but keep their own key`() {
-        val withoutVariant = ClassKey.entries.filter { it.prototypeVariantOrNull() == null }
-        assertEquals(listOf(ClassKey.ASSASSIN, ClassKey.FIGHTER, ClassKey.RANGER, ClassKey.GUARDIAN), withoutVariant)
-        withoutVariant.forEach { assertEquals(StatusClassVariant.NEUTRAL, it.statusVariant()) }
+    fun `every class key now has its own prototype variant of the same name`() {
+        // PR 8 wired the four Pathways classes 1:1, so no key rides on Neutral anymore.
+        ClassKey.entries.forEach { key ->
+            assertNotNull("ClassKey ${key.name} must have a prototype variant", key.prototypeVariantOrNull())
+            assertEquals(key.name, key.statusVariant().name)
+            assertEquals(key.prototypeVariantOrNull(), key.statusVariant())
+        }
+    }
+
+    @Test
+    fun `the four Pathways variants keep the same style as their class key so goldens do not drift`() {
+        listOf(
+            StatusClassVariant.ASSASSIN to ClassKey.ASSASSIN,
+            StatusClassVariant.FIGHTER to ClassKey.FIGHTER,
+            StatusClassVariant.RANGER to ClassKey.RANGER,
+            StatusClassVariant.GUARDIAN to ClassKey.GUARDIAN,
+        ).forEach { (variant, key) ->
+            assertEquals(SigilClassStyleCatalog.styleFor(key), SigilClassStyleCatalog.styleFor(variant))
+        }
     }
 
     @Test

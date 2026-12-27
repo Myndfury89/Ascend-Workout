@@ -2,8 +2,10 @@
 
 package com.ascend.feature.workouts
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.navigation.toRoute
 import com.ascend.core.common.WeightUnit
 import com.ascend.core.common.WeightUnits
 import com.ascend.core.designsystem.textanim.CelebrationAttributeGain
@@ -19,6 +21,7 @@ import com.ascend.core.model.Difficulty
 import com.ascend.core.model.Exercise
 import com.ascend.core.model.ObjectiveType
 import com.ascend.core.model.WorkoutSet
+import com.ascend.navigation.LogWorkout
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +49,8 @@ data class LogWorkoutUiState(
     val difficulty: Difficulty = Difficulty.MODERATE,
     val sets: List<WorkoutSet> = emptyList(),
     val completion: WorkoutCompletionInfo? = null,
+    // Preselected in the picker when entered from Training Grounds; null from the FAB path.
+    val preselectedExerciseId: String? = null,
 ) {
     val canFinish: Boolean get() = sets.isNotEmpty()
 
@@ -61,7 +66,9 @@ class LogWorkoutViewModel
         private val playerRepository: PlayerRepository,
         private val workoutRepository: WorkoutRepository,
         private val seedExerciseCatalog: SeedExerciseCatalogUseCase,
+        savedStateHandle: SavedStateHandle,
     ) : ViewModel() {
+        private val preselectedExerciseId: String? = savedStateHandle.toRoute<LogWorkout>().exerciseId
         private val userId = MutableStateFlow<String?>(null)
         private val workoutId = MutableStateFlow<String?>(null)
         private val title = MutableStateFlow(LogWorkoutUiState.DEFAULT_TITLE)
@@ -85,6 +92,7 @@ class LogWorkoutViewModel
                     difficulty = difficulty,
                     sets = workout?.sets.orEmpty(),
                     completion = completion,
+                    preselectedExerciseId = preselectedExerciseId,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LogWorkoutUiState())
 

@@ -136,6 +136,7 @@ private fun ageLabel(range: AgeRange): String =
         AgeRange.PREFER_NOT_TO_SAY -> "Prefer not to say"
     }
 
+@Suppress("FunctionNaming") // Compose UI functions use PascalCase.
 @Composable
 private fun DisplayNameField(
     draft: OnboardingDraft,

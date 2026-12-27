@@ -11,6 +11,7 @@ import com.ascend.core.common.WeightUnits
 import com.ascend.core.designsystem.textanim.CelebrationAttributeGain
 import com.ascend.core.designsystem.textanim.RewardCelebrationModel
 import com.ascend.core.designsystem.textanim.celebrationSummary
+import com.ascend.core.designsystem.textanim.classAffinityBonusApplied
 import com.ascend.core.domain.repository.CompleteWorkoutResult
 import com.ascend.core.domain.repository.NewSetSpec
 import com.ascend.core.domain.repository.NewWorkoutSpec
@@ -157,9 +158,10 @@ class LogWorkoutViewModel
         fun finish() =
             viewModelScope.launch {
                 val id = workoutId.value ?: return@launch
+                val uid = userId.filterNotNull().first()
+                val before = playerRepository.observeProgress(uid).first()
                 when (val result = workoutRepository.completeWorkout(id)) {
                     is CompleteWorkoutResult.Completed -> {
-                        val uid = userId.filterNotNull().first()
                         val progress = playerRepository.observeProgress(uid).first()
                         val workout = workoutRepository.getWorkout(id)
                         val gains =
@@ -186,6 +188,10 @@ class LogWorkoutViewModel
                                         leveledUp = result.leveledUp,
                                         xpIntoLevel = into,
                                         xpToNextLevel = toNext,
+                                        classAffinityBonusApplied = result.rewardBreakdown.classAffinityBonusApplied(),
+                                        levelBefore = before?.level ?: level,
+                                        xpIntoLevelBefore = before?.currentLevelXp ?: 0L,
+                                        xpToNextLevelBefore = before?.xpToNextLevel ?: toNext,
                                         spokenSummary =
                                             celebrationSummary(
                                                 title = "Training complete",

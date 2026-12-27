@@ -1,12 +1,17 @@
 package com.ascend.feature.training
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import com.ascend.core.designsystem.theme.AscendTheme
 import com.ascend.core.model.AttributeType
 import com.ascend.core.model.Exercise
@@ -59,11 +64,13 @@ class TrainingGroundsRenderTest {
     fun `renders the header, tagline, category and rows`() {
         compose.setContent { AscendTheme(darkTheme = true) { TrainingGroundsContent(populatedState()) } }
 
-        compose.onNodeWithText("Training Grounds").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Training Grounds").assertIsDisplayed()
+        compose.onNodeWithText("ASCEND").assertIsDisplayed()
         compose.onNodeWithText("Every effort contributes to your ascension.").assertIsDisplayed()
         // "Cardio" appears as a section header and inside the Walking row.
         compose.onAllNodesWithText("Cardio").onFirst().assertExists()
         compose.onNodeWithText("Walking").assertExists()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Boxing"))
         compose.onNodeWithText("Boxing").assertExists()
     }
 
@@ -72,7 +79,7 @@ class TrainingGroundsRenderTest {
         compose.setContent {
             AscendTheme(darkTheme = true) { TrainingGroundsContent(populatedState(setOf("ex-boxing"))) }
         }
-        compose.onNodeWithText("Favorite training").assertExists()
+        compose.onNodeWithText("FAVORITE TRAINING").assertExists()
     }
 
     @Test
@@ -111,8 +118,9 @@ class TrainingGroundsRenderTest {
                 TrainingGroundsContent(populatedState(), onExerciseSelected = { selected = it })
             }
         }
-        compose.onNodeWithText("Boxing").performClick()
-        assertEquals("ex-boxing", selected)
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Walking"))
+        compose.onNodeWithContentDescription("Open Walking").performTouchInput { click(centerLeft) }
+        assertEquals("ex-walk", selected)
     }
 
     @Test

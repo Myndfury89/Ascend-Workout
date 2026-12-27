@@ -45,10 +45,13 @@ fun StoneborneText(
     grungeEnabled: Boolean = true,
 ) {
     val spec = LocalMotionSpec.current
-    val progress = remember(text, effect) { Animatable(if (spec.reducedMotion || !play) 1f else 0f) }
+    val progress = remember(text, effect) { Animatable(if (!play) 1f else 0f) }
     LaunchedEffect(text, effect, spec.reducedMotion, play) {
-        if (spec.reducedMotion || !play) {
+        if (!play) {
             progress.snapTo(1f)
+        } else if (spec.reducedMotion) {
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(AscendVerb.REDUCED_MS, easing = LinearEasing))
         } else {
             progress.snapTo(0f)
             progress.animateTo(1f, tween(durationMillis = 900, easing = AscendEasing.settle))
@@ -230,7 +233,7 @@ fun rememberCinematicProgress(
     val anim = remember { Animatable(0f) }
     LaunchedEffect(durationMs, play, spec.reducedMotion) {
         if (!play) {
-            anim.snapTo(0f)
+            anim.snapTo(1f)
         } else if (spec.reducedMotion) {
             anim.snapTo(0f)
             anim.animateTo(1f, tween(AscendVerb.REDUCED_MS, easing = LinearEasing))

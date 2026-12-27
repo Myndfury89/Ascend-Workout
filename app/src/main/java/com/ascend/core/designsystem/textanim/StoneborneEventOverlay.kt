@@ -26,12 +26,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.ascend.core.designsystem.component.PrimaryActionButton
 import com.ascend.core.designsystem.motion.LocalMotionSpec
 import com.ascend.core.designsystem.theme.Aqua
@@ -59,75 +62,89 @@ fun StoneborneEventOverlay(
     classPreset: StoneborneClassPreset = StoneborneClassPreset.UNBOUND,
 ) {
     val spec = LocalMotionSpec.current
-    var skipped by remember(content) { mutableStateOf(spec.reducedMotion) }
+    var skipped by remember(content) { mutableStateOf(false) }
     val progress = rememberCinematicProgress(content.event.durationMs, play = !skipped)
     LaunchedEffect(progress, skipped) {
         if (progress >= 1f) skipped = true
     }
-    Box(
-        modifier
-            .fillMaxSize()
-            .background(Charcoal.copy(alpha = 0.96f))
-            .clickable(onClick = { skipped = true })
-            .safeDrawingPadding(),
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties =
+            DialogProperties(
+                dismissOnBackPress = true,
+                dismissOnClickOutside = false,
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
     ) {
-        BackgroundCharacters()
-        Column(
-            Modifier
+        Box(
+            modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .background(Charcoal.copy(alpha = 0.96f))
+                .clickable(onClick = { skipped = true })
+                .safeDrawingPadding()
+                .graphicsLayer {
+                    alpha = if (spec.reducedMotion) progress.coerceIn(0f, 1f) else 1f
+                },
         ) {
+            BackgroundCharacters()
             Column(
                 Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+                    .fillMaxSize()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
             ) {
-                StoneborneText(
-                    text = content.title,
-                    effect = if (skipped) StoneborneEffect.CINEMATIC_REVEAL else content.event.effect,
-                    play = !skipped,
-                    color = Color(classPreset.accentArgb),
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    content.subtitle,
-                    color = TextMuted,
-                    fontSize = 16.sp,
-                    textAlign = TextAlign.Center,
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    StoneborneText(
+                        text = content.title,
+                        effect = if (skipped) StoneborneEffect.CINEMATIC_REVEAL else content.event.effect,
+                        play = !skipped,
+                        color = Color(classPreset.accentArgb),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        content.subtitle,
+                        color = TextMuted,
+                        fontSize = 16.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        content.detail,
+                        color = TextPrimary,
+                        fontSize = 18.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        content.spokenSummary,
+                        color = Color.Transparent,
+                        modifier =
+                            Modifier.semantics {
+                                liveRegion = LiveRegionMode.Assertive
+                            },
+                    )
+                }
+                TextButton(
+                    onClick = { skipped = true },
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) {
+                    Text(if (skipped) "Ready" else "Skip", color = Aqua)
+                }
+                PrimaryActionButton(
+                    text = "Continue",
+                    onClick = onDismiss,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    content.detail,
-                    color = TextPrimary,
-                    fontSize = 18.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    content.spokenSummary,
-                    color = Color.Transparent,
-                    modifier =
-                        Modifier.semantics {
-                            liveRegion = LiveRegionMode.Assertive
-                        },
-                )
             }
-            TextButton(
-                onClick = { skipped = true },
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            ) {
-                Text(if (skipped) "Ready" else "Skip", color = Aqua)
-            }
-            PrimaryActionButton(
-                text = "Continue",
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
     }
 }

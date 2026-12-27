@@ -115,7 +115,16 @@ enum class StoneborneEvent(
     ),
     ASCENDED("EVT-ASCENDED", 12, "YOU HAVE ASCENDED", StoneborneEffect.SPATIAL_COLLAPSE, StoneborneTier.S, 4500, true),
     NEW_RECORD("EVT-NEW-RECORD", null, "NEW RECORD", StoneborneEffect.FRACTURE, StoneborneTier.B, 2000, false, "No record tracker."),
-    SET_COMPLETE("EVT-SET-COMPLETE", null, "SET COMPLETE", StoneborneEffect.IMPACT, StoneborneTier.C, 900, true),
+    SET_COMPLETE(
+        "EVT-SET-COMPLETE",
+        null,
+        "SET COMPLETE",
+        StoneborneEffect.IMPACT,
+        StoneborneTier.C,
+        900,
+        false,
+        "Set logging stays immediate so workout entry remains responsive.",
+    ),
     CRITICAL_HIT("EVT-CRITICAL-HIT", null, "CRITICAL HIT", StoneborneEffect.IMPACT, StoneborneTier.C, 1100, false, "No combat HUD."),
     DUNGEON_CLEARED(
         "EVT-DUNGEON-CLEARED",

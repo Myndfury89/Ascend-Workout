@@ -1,6 +1,7 @@
 package com.ascend.feature.quests
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -76,122 +77,131 @@ internal fun ActiveQuestContent(
     modifier: Modifier = Modifier,
 ) {
     val quest = state.quest
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                }
+                Spacer(Modifier.height(0.dp))
+                Text(
+                    text = quest?.title ?: stringResource(R.string.dest_quests),
+                    style = MaterialTheme.typography.headlineMedium,
+                )
             }
-            Spacer(Modifier.height(0.dp))
+
+            if (quest == null) {
+                if (state.isLoading) {
+                    Spacer(Modifier.height(24.dp))
+                    CircularProgressIndicator()
+                }
+                return@Column
+            }
+
+            val objective = quest.primaryObjective
+            val current = quest.totalCurrent.toInt()
+            val target = quest.totalTarget.toInt()
+            val remaining = quest.remaining.toInt()
+            val unit = objective?.unit.orEmpty()
+
+            quest.description?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
+            Text("$current / $target $unit", style = MaterialTheme.typography.displaySmall)
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(progress = { quest.fraction }, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
             Text(
-                text = quest?.title ?: stringResource(R.string.dest_quests),
-                style = MaterialTheme.typography.headlineMedium,
+                "${stringResource(R.string.quest_remaining)}: $remaining $unit  •  " +
+                    "${stringResource(R.string.quest_reward)}: ${quest.baseRewardXp} XP",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
 
-        if (quest == null) {
-            if (state.isLoading) {
-                Spacer(Modifier.height(24.dp))
-                CircularProgressIndicator()
+            // Set suggestion
+            Spacer(Modifier.height(8.dp))
+            val suggestionText =
+                state.suggestion?.primary?.sets
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.joinToString(", ")
+                    ?.let { "${stringResource(R.string.quest_suggested)}: $it" }
+                    ?: stringResource(R.string.quest_no_suggestion)
+            Text(suggestionText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+
+            // Quick add
+            Spacer(Modifier.height(16.dp))
+            var showCustom by remember { mutableStateOf(false) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QUICK_ADD_VALUES.forEach { value ->
+                    QuickProgressButton(label = "+$value", onClick = { onAdd(value) })
+                }
+                QuickProgressButton(
+                    label = stringResource(R.string.quest_quick_add_custom),
+                    onClick = { showCustom = true },
+                )
             }
-            return@Column
-        }
 
-        val objective = quest.primaryObjective
-        val current = quest.totalCurrent.toInt()
-        val target = quest.totalTarget.toInt()
-        val remaining = quest.remaining.toInt()
-        val unit = objective?.unit.orEmpty()
-
-        quest.description?.let {
-            Spacer(Modifier.height(4.dp))
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-
-        Spacer(Modifier.height(16.dp))
-        Text("$current / $target $unit", style = MaterialTheme.typography.displaySmall)
-        Spacer(Modifier.height(8.dp))
-        LinearProgressIndicator(progress = { quest.fraction }, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "${stringResource(R.string.quest_remaining)}: $remaining $unit  •  " +
-                "${stringResource(R.string.quest_reward)}: ${quest.baseRewardXp} XP",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        // Set suggestion
-        Spacer(Modifier.height(8.dp))
-        val suggestionText =
-            state.suggestion?.primary?.sets
-                ?.takeIf { it.isNotEmpty() }
-                ?.joinToString(", ")
-                ?.let { "${stringResource(R.string.quest_suggested)}: $it" }
-                ?: stringResource(R.string.quest_no_suggestion)
-        Text(suggestionText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-
-        // Quick add
-        Spacer(Modifier.height(16.dp))
-        var showCustom by remember { mutableStateOf(false) }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QUICK_ADD_VALUES.forEach { value ->
-                QuickProgressButton(label = "+$value", onClick = { onAdd(value) })
+            if (showCustom) {
+                CustomAddDialog(
+                    onAdd = {
+                        onAdd(it)
+                        showCustom = false
+                    },
+                    onDismiss = { showCustom = false },
+                )
             }
-            QuickProgressButton(
-                label = stringResource(R.string.quest_quick_add_custom),
-                onClick = { showCustom = true },
-            )
-        }
 
-        if (showCustom) {
-            CustomAddDialog(
-                onAdd = {
-                    onAdd(it)
-                    showCustom = false
-                },
-                onDismiss = { showCustom = false },
-            )
-        }
-
-        // Logged sets
-        if (objective != null && objective.entries.isNotEmpty()) {
-            Spacer(Modifier.height(20.dp))
-            Text(stringResource(R.string.quest_set_history), style = MaterialTheme.typography.titleMedium)
-            objective.entries.forEachIndexed { index, entry ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text("Set ${index + 1}: +${entry.value.toInt()} $unit", style = MaterialTheme.typography.bodyLarge)
-                    IconButton(onClick = { onDelete(entry.id) }) {
-                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.quest_delete_set))
+            // Logged sets
+            if (objective != null && objective.entries.isNotEmpty()) {
+                Spacer(Modifier.height(20.dp))
+                Text(stringResource(R.string.quest_set_history), style = MaterialTheme.typography.titleMedium)
+                objective.entries.forEachIndexed { index, entry ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            "Set ${index + 1}: +${entry.value.toInt()} $unit",
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        IconButton(onClick = { onDelete(entry.id) }) {
+                            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.quest_delete_set))
+                        }
                     }
                 }
             }
+
+            Spacer(Modifier.height(24.dp))
+            val alreadyDone = quest.status == QuestStatus.COMPLETED || quest.status == QuestStatus.OVER_COMPLETED
+            PrimaryActionButton(
+                text = stringResource(R.string.quest_complete),
+                onClick = onComplete,
+                enabled = !alreadyDone,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(24.dp))
         }
 
-        Spacer(Modifier.height(24.dp))
-        val alreadyDone = quest.status == QuestStatus.COMPLETED || quest.status == QuestStatus.OVER_COMPLETED
-        PrimaryActionButton(
-            text = stringResource(R.string.quest_complete),
-            onClick = onComplete,
-            enabled = !alreadyDone,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(24.dp))
-    }
-
-    state.completion?.let { completion ->
-        RewardCelebration(
-            model = completion.celebration,
-            onContinue = onDismissCompletion,
-        )
+        state.completion?.let { completion ->
+            RewardCelebration(
+                model = completion.celebration,
+                onContinue = onDismissCompletion,
+            )
+        }
     }
 }
 

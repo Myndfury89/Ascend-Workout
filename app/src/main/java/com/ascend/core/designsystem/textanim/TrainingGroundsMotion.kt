@@ -38,9 +38,10 @@ import com.ascend.core.designsystem.theme.TextMuted
 import com.ascend.core.designsystem.theme.TextPrimary
 import kotlin.math.sin
 
+const val TRAINING_GROUNDS_ENTRANCE_MS = 1580
+
 /**
- * Training Grounds header reveal from the approved grunge preview. Ready for the
- * Training Grounds screen; this module does not own that screen's navigation.
+ * Training Grounds header reveal from the approved grunge preview.
  */
 @Composable
 fun TrainingGroundsHeader(
@@ -51,38 +52,42 @@ fun TrainingGroundsHeader(
     play: Boolean = true,
 ) {
     val spec = LocalMotionSpec.current
-    val t = remember { Animatable(if (spec.reducedMotion || !play) 1f else 0f) }
+    val clock = remember { Animatable(if (!play) TRAINING_GROUNDS_ENTRANCE_MS.toFloat() else 0f) }
     LaunchedEffect(spec.reducedMotion, play) {
-        if (spec.reducedMotion || !play) {
-            t.snapTo(1f)
+        if (!play) {
+            clock.snapTo(TRAINING_GROUNDS_ENTRANCE_MS.toFloat())
+        } else if (spec.reducedMotion) {
+            clock.snapTo(0f)
+            clock.animateTo(1f, tween(AscendVerb.REDUCED_MS, easing = LinearEasing))
         } else {
-            t.snapTo(0f)
-            t.animateTo(1f, tween(1580, easing = LinearEasing))
+            clock.snapTo(0f)
+            clock.animateTo(TRAINING_GROUNDS_ENTRANCE_MS.toFloat(), tween(TRAINING_GROUNDS_ENTRANCE_MS, easing = LinearEasing))
         }
     }
-    val p = t.value
-    Column(modifier.fillMaxWidth()) {
+    val reduced = spec.reducedMotion
+    val fade = if (reduced) clock.value else 1f
+    val t = if (reduced || !play) TRAINING_GROUNDS_ENTRANCE_MS.toFloat() else clock.value
+    Column(modifier.fillMaxWidth().graphicsLayer { alpha = fade }) {
         Text(
             text = eyebrow,
             color = Aqua,
             fontSize = 11.sp,
-            letterSpacing = (4.4f - 2.0f * p).sp,
+            letterSpacing = if (reduced) 2.4.sp else (4.4f - 2.0f * stage(t, 0f, 260f)).sp,
             modifier =
                 Modifier.graphicsLayer {
-                    alpha = ((p - 0f) / 0.16f).coerceIn(0f, 1f)
+                    alpha = if (reduced) 1f else stage(t, 0f, 260f)
                 },
         )
         Spacer(Modifier.height(4.dp))
-        RequiemDisplayTitle(
+        RequiemCharacterTitle(
             text = title,
-            maxFontSize = 34.sp,
-            modifier =
-                Modifier.graphicsLayer {
-                    alpha = ((p - 0.04f) / 0.55f).coerceIn(0f, 1f)
-                    translationY = (1f - ((p - 0.04f) / 0.55f).coerceIn(0f, 1f)) * 12f
-                },
+            elapsedMs = t,
+            reducedMotion = reduced || !play,
         )
-        TitleUnderline(progress = ((p - 0.12f) / 0.28f).coerceIn(0f, 1f), sweep = p)
+        TitleUnderline(
+            progress = if (reduced) 1f else stage(t, 200f, 640f),
+            sweep = if (reduced) 1f else stage(t, 200f, 960f),
+        )
         Spacer(Modifier.height(6.dp))
         Text(
             text = tagline,
@@ -90,8 +95,9 @@ fun TrainingGroundsHeader(
             fontSize = 14.sp,
             modifier =
                 Modifier.graphicsLayer {
-                    alpha = ((p - 0.28f) / 0.16f).coerceIn(0f, 1f)
-                    translationY = (1f - ((p - 0.28f) / 0.16f).coerceIn(0f, 1f)) * 6f
+                    val p = if (reduced) 1f else stage(t, 440f, 700f)
+                    alpha = p
+                    translationY = (1f - p) * 6f
                 },
         )
     }
@@ -105,15 +111,16 @@ fun TrainingGroundsSectionHeading(
     play: Boolean = true,
 ) {
     val spec = LocalMotionSpec.current
-    val t = remember { Animatable(if (spec.reducedMotion || !play) 1f else 0f) }
+    val t = remember { Animatable(if (!play) 1f else 0f) }
     LaunchedEffect(spec.reducedMotion, play, title) {
-        if (spec.reducedMotion || !play) {
+        if (!play) {
             t.snapTo(1f)
+        } else if (spec.reducedMotion) {
+            t.snapTo(0f)
+            t.animateTo(1f, tween(AscendVerb.REDUCED_MS, easing = LinearEasing))
         } else {
-            t.animateTo(
-                1f,
-                tween(spec.duration(AscendMotionTokens.STANDARD).coerceAtLeast(AscendVerb.REDUCED_MS), easing = AscendEasing.settle),
-            )
+            t.snapTo(0f)
+            t.animateTo(1f, tween(AscendMotionTokens.DELIBERATE, easing = AscendEasing.settle))
         }
     }
     Row(

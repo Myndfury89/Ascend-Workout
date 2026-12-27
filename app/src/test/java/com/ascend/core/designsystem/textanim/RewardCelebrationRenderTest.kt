@@ -3,6 +3,7 @@ package com.ascend.core.designsystem.textanim
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.ascend.core.designsystem.motion.LocalMotionSpec
@@ -43,17 +44,50 @@ class RewardCelebrationRenderTest {
         compose.setContent {
             AscendTheme(darkTheme = true) {
                 CompositionLocalProvider(LocalMotionSpec provides MotionSpec.Reduced) {
-                    RewardCelebration(model = model(), onContinue = { continued = true })
+                    RewardCelebrationContent(model = model(), onContinue = { continued = true })
                 }
             }
         }
-        compose.onNodeWithText("TRAINING COMPLETE").assertExists()
+        compose.onNodeWithContentDescription("TRAINING COMPLETE").assertExists()
         compose.onNodeWithText("+142 XP").assertExists()
         compose.onNodeWithText("Strength").assertExists()
         compose.onNodeWithText("+4").assertExists()
         compose.onNodeWithText("Level 3").assertExists()
         compose.onNodeWithText("Continue").assertIsDisplayed().performClick()
         assertTrue(continued)
+    }
+
+    @Test
+    fun `skip jumps the celebration to the settled reward values`() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            AscendTheme(darkTheme = true) {
+                CompositionLocalProvider(LocalMotionSpec provides MotionSpec()) {
+                    RewardCelebrationContent(model = model(), onContinue = {})
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(200)
+        compose.onNodeWithText("Skip").performClick()
+        compose.mainClock.advanceTimeBy(16)
+        compose.onNodeWithText("+142 XP").assertExists()
+        compose.onNodeWithText("Level 3").assertExists()
+        compose.onNodeWithText("Continue").assertIsDisplayed()
+    }
+
+    @Test
+    fun `affinity line appears only when a real bonus is flagged`() {
+        compose.setContent {
+            AscendTheme(darkTheme = true) {
+                CompositionLocalProvider(LocalMotionSpec provides MotionSpec.Reduced) {
+                    RewardCelebrationContent(
+                        model = model().copy(classAffinityBonusApplied = true),
+                        onContinue = {},
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Class affinity bonus applied").assertExists()
     }
 
     @Test
@@ -65,7 +99,8 @@ class RewardCelebrationRenderTest {
                 }
             }
         }
-        compose.onNodeWithText("Training Grounds").assertExists()
+        compose.onNodeWithContentDescription("Training Grounds").assertExists()
         compose.onNodeWithText("Every effort contributes to your ascension.").assertExists()
+        compose.onNodeWithText("ASCEND").assertExists()
     }
 }

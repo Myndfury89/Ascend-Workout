@@ -8,6 +8,7 @@ import com.ascend.core.common.LOCAL_USER_ID
 import com.ascend.core.designsystem.textanim.CelebrationAttributeGain
 import com.ascend.core.designsystem.textanim.RewardCelebrationModel
 import com.ascend.core.designsystem.textanim.celebrationSummary
+import com.ascend.core.designsystem.textanim.classAffinityBonusApplied
 import com.ascend.core.domain.progression.SetSuggestion
 import com.ascend.core.domain.progression.SetSuggestionEngine
 import com.ascend.core.domain.progression.SetSuggestionInput
@@ -90,6 +91,7 @@ class QuestViewModel
         fun complete() =
             viewModelScope.launch {
                 val quest = uiState.value.quest ?: return@launch
+                val before = playerRepository.observeProgress(LOCAL_USER_ID).first()
                 when (val result = questRepository.completeQuest(quest.id)) {
                     is CompleteQuestResult.Completed -> {
                         val progress = playerRepository.observeProgress(LOCAL_USER_ID).first()
@@ -117,6 +119,10 @@ class QuestViewModel
                                         leveledUp = result.leveledUp,
                                         xpIntoLevel = into,
                                         xpToNextLevel = toNext,
+                                        classAffinityBonusApplied = result.rewardBreakdown.classAffinityBonusApplied(),
+                                        levelBefore = before?.level ?: level,
+                                        xpIntoLevelBefore = before?.currentLevelXp ?: 0L,
+                                        xpToNextLevelBefore = before?.xpToNextLevel ?: toNext,
                                         spokenSummary =
                                             celebrationSummary(
                                                 title = "Quest complete",

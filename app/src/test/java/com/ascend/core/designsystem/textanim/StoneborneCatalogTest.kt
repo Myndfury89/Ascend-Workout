@@ -23,6 +23,12 @@ class StoneborneCatalogTest {
     }
 
     @Test
+    fun `set complete stays unconnected because logging has no cinematic`() {
+        assertTrue(!StoneborneEvent.SET_COMPLETE.connectedInApp)
+        assertTrue(!StoneborneEvent.SET_COMPLETE.unconnectedReason.isNullOrBlank())
+    }
+
+    @Test
     fun `class preset mapping covers the seven live classes plus unbound`() {
         assertEquals(StoneborneClassPreset.ASSASSIN, classPresetFor("assassin"))
         assertEquals(StoneborneClassPreset.MAGE, classPresetFor("mage"))

@@ -118,9 +118,11 @@ Ascended stays presentation-only — the sheet owns the single write, guarded by
 `YourAscendedArchitectureTest`. Locked rows use `SigilState.Locked` (desaturated, 50% alpha), a
 "Locked" chip and two progress lines from the pure `LockedProgressFormatter` ("Coverage X% of 50%
 needed" + the defining-trait stage), state carried in the row's accessibility description, not by
-colour alone (D1, 2026-12-01). Before X5 routes Your Ascended in production, a **debug-only**
-`YourAscendedDebugActivity` ("Ascend · Your Ascended (debug)") hosts the production screen so
-testers can reach the sheet; it lives only in the debug source set (D-PR7-2, Option A).
+colour alone (D1, 2026-12-01). **X5** routes Your Ascended into production navigation: it is reached
+from Status (the "Your Ascended" action below "View your build") and pushed with a Back affordance —
+no new bottom tab — so release builds open the figure and the class sheet with no debug launcher. The
+**debug-only** `YourAscendedDebugActivity` ("Ascend · Your Ascended (debug)") remains in the debug
+source set for Visuals review only and is never in the production graph (D-PR7-2, Option A).
 
 ## Awakening
 

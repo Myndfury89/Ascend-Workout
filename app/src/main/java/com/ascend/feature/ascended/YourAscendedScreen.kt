@@ -14,9 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,12 +31,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ascend.R
 import com.ascend.feature.ascended.classsheet.ClassSheet
 import com.ascend.feature.ascended.model.BodyBase
 import com.ascend.feature.ascended.presentation.AscendedStatusField
@@ -49,12 +55,17 @@ private val INK = Color(0xFFEAF0FF)
 private val MUTED = Color(0xFF8A93B5)
 private val ACCENT = Color(0xFFA88BFF)
 
+@Suppress("FunctionNaming") // Compose convention; signature changed for X5 onBack so it left the detekt baseline.
 @Composable
-fun YourAscendedScreen(viewModel: YourAscendedViewModel = hiltViewModel()) {
+fun YourAscendedScreen(
+    onBack: () -> Unit = {},
+    viewModel: YourAscendedViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     YourAscendedContent(
         state = state,
         onChooseBodyBase = viewModel::chooseBodyBase,
+        onBack = onBack,
         classSheet = { onDismiss -> ClassSheet(onDismiss = onDismiss) },
     )
 }
@@ -65,26 +76,38 @@ fun YourAscendedContent(
     state: YourAscendedUiState,
     onChooseBodyBase: (BodyBase) -> Unit,
     modifier: Modifier = Modifier,
+    onBack: () -> Unit = {},
     classSheet: @Composable (onDismiss: () -> Unit) -> Unit = {},
 ) {
     var reChoose by remember { mutableStateOf(false) }
     var showClassSheet by remember { mutableStateOf(false) }
-    Box(modifier.fillMaxSize().background(BG), contentAlignment = Alignment.Center) {
-        when {
-            state.loading -> CircularProgressIndicator(color = ACCENT)
-            state.needsBodyBaseChoice || reChoose ->
-                BodyBaseChooser(
-                    onChoose = {
-                        onChooseBodyBase(it)
-                        reChoose = false
-                    },
-                )
-            else ->
-                AscendedContent(
-                    state = state,
-                    onChangeBaseForm = { reChoose = true },
-                    onChangeClass = { showClassSheet = true },
-                )
+    Box(modifier.fillMaxSize().background(BG)) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            when {
+                state.loading -> CircularProgressIndicator(color = ACCENT)
+                state.needsBodyBaseChoice || reChoose ->
+                    BodyBaseChooser(
+                        onChoose = {
+                            onChooseBodyBase(it)
+                            reChoose = false
+                        },
+                    )
+                else ->
+                    AscendedContent(
+                        state = state,
+                        onChangeBaseForm = { reChoose = true },
+                        onChangeClass = { showClassSheet = true },
+                    )
+            }
+        }
+        // Small back affordance consistent with other pushed screens (LogWorkout, ActiveQuest). Overlaid
+        // at the top-start so it never restyles the centred figure block, body-base chooser or class sheet.
+        IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(4.dp)) {
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.cd_back),
+                tint = INK,
+            )
         }
     }
     if (showClassSheet) {

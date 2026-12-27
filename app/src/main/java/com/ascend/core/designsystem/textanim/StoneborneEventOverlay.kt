@@ -87,7 +87,6 @@ fun StoneborneEventOverlay(
                     alpha = if (spec.reducedMotion) progress.coerceIn(0f, 1f) else 1f
                 },
         ) {
-            BackgroundCharacters()
             Column(
                 Modifier
                     .fillMaxSize()

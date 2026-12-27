@@ -1,48 +1,55 @@
+@file:Suppress("FunctionNaming", "MagicNumber", "MaxLineLength", "LongMethod")
+
 package com.ascend.feature.onboarding
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ascend.core.designsystem.textanim.StoneborneEvent
-import com.ascend.core.designsystem.textanim.StoneborneEventContent
-import com.ascend.core.designsystem.textanim.StoneborneEventOverlay
-import com.ascend.core.designsystem.textanim.classPresetFor
+import com.ascend.core.designsystem.motion.AscendVerb
+import com.ascend.core.designsystem.motion.LocalMotionSpec
+import com.ascend.core.designsystem.neon.NeonBracketLabel
+import com.ascend.core.designsystem.neon.NeonGlassPanel
+import com.ascend.core.designsystem.neon.NeonSoft
+import com.ascend.core.designsystem.neon.NeonViolet
+import com.ascend.core.designsystem.neon.RuneBand
+import com.ascend.core.designsystem.textanim.RequiemDisplayTitle
 import com.ascend.core.model.onboarding.OnboardingStep
+import com.ascend.core.model.onboarding.TrainingFrequency
+import kotlinx.coroutines.delay
 
-/**
- * The onboarding stepper. A below-minimum-age selection routes to a neutral eligibility screen (no
- * profile is created); otherwise the flow walks the steps, generating the class affinity and
- * provisional plan at the right points, and completes into the app-entry gate which routes to the
- * existing production Status. Reduced motion is honored from the first screen (there is no ambient
- * animation here regardless).
- */
 @Composable
 fun OnboardingScreen(viewModel: OnboardingViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     if (state.loading) {
-        Box(Modifier.fillMaxSize().background(OnboardingPalette.ground), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = OnboardingPalette.accent)
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = NeonSoft)
         }
         return
     }
@@ -58,32 +65,7 @@ fun OnboardingScreen(viewModel: OnboardingViewModel = hiltViewModel()) {
                 onReducedMotionChange = viewModel::setReducedMotion,
                 onBegin = { viewModel.next() },
             )
-        OnboardingStep.COMPLETION -> {
-            val className =
-                state.classDefinitions.firstOrNull { it.id == state.draft.selectedClassId }?.name
-                    ?: state.draft.selectedClassId?.replaceFirstChar { it.uppercase() }
-            var showAssigned by remember(className) { mutableStateOf(className != null) }
-            Box(Modifier.fillMaxSize()) {
-                CenteredMessage(
-                    title = "Your Ascension begins",
-                    body = "Your profile is ready. Your provisional plan will sharpen as you log real workouts.",
-                )
-                if (showAssigned && className != null) {
-                    StoneborneEventOverlay(
-                        content =
-                            StoneborneEventContent(
-                                event = StoneborneEvent.CLASS_ASSIGNED,
-                                title = "CLASS ASSIGNED",
-                                subtitle = "You have been assigned your class.",
-                                detail = className.uppercase(),
-                                spokenSummary = "Class assigned. $className.",
-                            ),
-                        onDismiss = { showAssigned = false },
-                        classPreset = classPresetFor(state.draft.selectedClassId),
-                    )
-                }
-            }
-        }
+        OnboardingStep.COMPLETION -> OriginClosingScreen(state, onBegin = viewModel::complete)
         else -> StepScaffold(state, viewModel)
     }
 }
@@ -94,49 +76,164 @@ private fun StepScaffold(
     viewModel: OnboardingViewModel,
 ) {
     val step = state.currentStep
-    val skippable = step == OnboardingStep.ACTIVITY_PREFERENCES || step == OnboardingStep.ABILITY_SNAPSHOT
-    val isReview = step == OnboardingStep.PLAN_REVIEW
     OnboardingScaffold(
         title = titleFor(step),
         subtitle = subtitleFor(step),
         progressIndex = state.progressIndex,
         progressTotal = state.progressTotal,
         onBack = { viewModel.back() },
-        onNext = { if (isReview) viewModel.complete() else viewModel.next() },
-        nextLabel = if (isReview) "Begin Ascending" else "Next",
-        onSkip =
-            if (skippable) {
-                { viewModel.next(skip = true) }
-            } else {
-                null
-            },
+        onNext = { viewModel.next() },
+        nextLabel = if (step == OnboardingStep.ABILITY_SNAPSHOT) "Record my origin" else "Next",
+        onSkip = null,
         validationError = state.validationError,
     ) {
         val draft = state.draft
         when (step) {
-            OnboardingStep.BASIC_PROFILE -> BasicProfileStep(draft, viewModel::updateDraft, viewModel::selectAgeRange)
-            OnboardingStep.GOALS -> GoalsStep(draft, viewModel::updateDraft)
-            OnboardingStep.TRAINING_BACKGROUND -> TrainingBackgroundStep(draft, viewModel::updateDraft)
-            OnboardingStep.ACTIVITY_PREFERENCES -> ActivityPreferencesStep(draft, viewModel::updateDraft)
-            OnboardingStep.EQUIPMENT_ENVIRONMENT -> EquipmentEnvironmentStep(draft, viewModel::updateDraft)
-            OnboardingStep.AVAILABILITY -> AvailabilityStep(draft, viewModel::updateDraft)
-            OnboardingStep.ABILITY_SNAPSHOT -> AbilitySnapshotStep(draft, viewModel::updateDraft)
-            OnboardingStep.PHYSIOLOGY_LIMITATIONS -> PhysiologyLimitationsStep(draft, viewModel::updateDraft)
-            OnboardingStep.CLASS_AFFINITY ->
-                ClassAffinityStep(
-                    draft,
-                    state.affinity,
-                    state.classDefinitions,
-                    selectableClassIds(
-                        state.classDefinitions,
-                        state.awakeClassIds,
-                        state.affinity?.recommendedClassId,
-                    ),
-                ) { id ->
-                    viewModel.updateDraft { it.copy(selectedClassId = id) }
-                }
-            OnboardingStep.PLAN_REVIEW -> PlanReviewStep(draft, state.plan)
+            OnboardingStep.BASIC_PROFILE -> {
+                NeonBracketLabel("Profile")
+                BasicProfileStep(draft, viewModel::updateDraft, viewModel::selectAgeRange)
+                PhysiologyLimitationsStep(draft, viewModel::updateDraft)
+            }
+            OnboardingStep.TRAINING_BACKGROUND -> TrainingHistoryStep(draft, viewModel::updateDraft)
+            OnboardingStep.ABILITY_SNAPSHOT -> {
+                NeonBracketLabel("Benchmarks")
+                BenchmarkStep(draft, viewModel::updateDraft)
+            }
             else -> Unit
+        }
+    }
+}
+
+@Composable
+private fun TrainingHistoryStep(
+    draft: OnboardingDraft,
+    onDraft: ((OnboardingDraft) -> OnboardingDraft) -> Unit,
+) {
+    NeonBracketLabel("History")
+    OnboardingHint("Import is offered only when an existing local path is available. No new import service is added.")
+    SingleChoice(
+        options = listOf("Import my training history", "Enter my current abilities", "I'm just starting"),
+        selected =
+            when (draft.trainingFrequency) {
+                TrainingFrequency.FIVE_PLUS_WEEKLY -> "Import my training history"
+                TrainingFrequency.THREE_TO_FOUR_WEEKLY -> "Enter my current abilities"
+                TrainingFrequency.NEW_OR_RETURNING -> "I'm just starting"
+                else -> null
+            },
+        label = { it },
+    ) { choice ->
+        val frequency =
+            when (choice) {
+                "Import my training history" -> TrainingFrequency.FIVE_PLUS_WEEKLY
+                "Enter my current abilities" -> TrainingFrequency.THREE_TO_FOUR_WEEKLY
+                else -> TrainingFrequency.NEW_OR_RETURNING
+            }
+        onDraft { it.copy(trainingFrequency = frequency) }
+    }
+    if (draft.trainingFrequency == TrainingFrequency.FIVE_PLUS_WEEKLY) {
+        OnboardingHint(
+            "Training-history import is not connected in this build. You can enter current abilities or start fresh.",
+        )
+    }
+    if (draft.trainingFrequency == TrainingFrequency.THREE_TO_FOUR_WEEKLY) {
+        AbilitySnapshotStep(draft, onDraft)
+    }
+}
+
+@Composable
+private fun BenchmarkStep(
+    draft: OnboardingDraft,
+    onDraft: ((OnboardingDraft) -> OnboardingDraft) -> Unit,
+) {
+    val rows =
+        listOf(
+            "Strength" to draft.ability.comfortablePushUps?.let { "$it comfortable push-ups" },
+            "Muscular endurance" to draft.ability.comfortableSquats?.let { "$it comfortable squats" },
+            "Stamina" to draft.ability.longestRecentCardioMinutes?.let { "$it min cardio" },
+            "Endurance" to draft.ability.averageDailySteps?.let { "$it steps" },
+            "Mobility" to null,
+            "Combat conditioning" to null,
+        )
+    rows.forEach { (name, value) ->
+        NeonGlassPanel(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Row(Modifier.fillMaxWidth()) {
+                Text(name, color = NeonSoft, modifier = Modifier.weight(1f))
+                Text(value ?: "Unassessed", color = OnboardingPalette.textPrimary)
+            }
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    AbilitySnapshotStep(draft, onDraft)
+}
+
+@Composable
+internal fun OriginClosingScreen(
+    state: OnboardingUiState,
+    onBegin: () -> Unit,
+) {
+    val spec = LocalMotionSpec.current
+    var reveal by remember { mutableFloatStateOf(if (spec.reducedMotion) 0f else 0f) }
+    LaunchedEffect(spec.reducedMotion) {
+        reveal = 0f
+        val steps = if (spec.reducedMotion) 1 else 8
+        repeat(steps) {
+            delay(if (spec.reducedMotion) AscendVerb.REDUCED_MS.toLong() else 450L)
+            reveal = (it + 1) / steps.toFloat()
+        }
+        reveal = 1f
+    }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        NeonGlassPanel(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                NeonBracketLabel("System")
+                RuneBand()
+                Spacer(Modifier.height(8.dp))
+                RequiemDisplayTitle(
+                    text = "YOUR ORIGIN HAS BEEN RECORDED.",
+                    textAlign = TextAlign.Center,
+                    maxFontSize = 28.sp,
+                )
+                if (reveal > 0.35f) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Your current strength is merely the beginning.",
+                        color = OnboardingPalette.textPrimary,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                if (reveal > 0.55f) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Every trial will be measured against the Ascended you were yesterday.",
+                        color = OnboardingPalette.textPrimary,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                if (reveal > 0.75f) {
+                    Spacer(Modifier.height(12.dp))
+                    NeonGlassPanel(modifier = Modifier.fillMaxWidth(), accent = NeonViolet) {
+                        val bench = state.draft.ability.comfortablePushUps
+                        Text(
+                            if (bench != null) "Origin · $bench comfortable push-ups" else "Origin · unassessed",
+                            color = NeonViolet,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    onClick = onBegin,
+                    colors = ButtonDefaults.buttonColors(containerColor = NeonViolet, contentColor = OnboardingPalette.ground),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("BEGIN YOUR ASCENSION", fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     }
 }
@@ -149,10 +246,7 @@ private fun WelcomeScreen(
 ) {
     CenteredMessage(
         title = "Your Ascension Begins",
-        body =
-            "Ascend turns your real training into an original dark-fantasy rise. As you go, it adapts your " +
-                "Daily Quests, workout recommendations, class progression, Skills, recovery guidance, and " +
-                "milestone tracking. This short assessment sets a safe, personalized start.",
+        body = "A short assessment records your origin. No character is shown until you enter Ascend.",
     ) {
         Button(
             onClick = onBegin,
@@ -166,36 +260,25 @@ private fun WelcomeScreen(
     }
 }
 
-/** Neutral, non-shaming age-eligibility screen. No profile, class, schedule, or presence is created. */
 @Composable
 fun AgeIneligibleScreen() {
     CenteredMessage(
         title = "Not available yet",
-        body =
-            "Ascend isn't available for your age group right now. Nothing has been saved. We hope to " +
-                "welcome you in the future.",
+        body = "Ascend isn't available for your age group right now. Nothing has been saved. We hope to welcome you in the future.",
     )
 }
 
 private fun titleFor(step: OnboardingStep): String =
     when (step) {
-        OnboardingStep.BASIC_PROFILE -> "Your basics"
-        OnboardingStep.GOALS -> "Your goals"
-        OnboardingStep.TRAINING_BACKGROUND -> "Training background"
-        OnboardingStep.ACTIVITY_PREFERENCES -> "What you enjoy"
-        OnboardingStep.EQUIPMENT_ENVIRONMENT -> "Equipment & environment"
-        OnboardingStep.AVAILABILITY -> "Your availability"
-        OnboardingStep.ABILITY_SNAPSHOT -> "Ability snapshot"
-        OnboardingStep.PHYSIOLOGY_LIMITATIONS -> "Safety & physiology"
-        OnboardingStep.CLASS_AFFINITY -> "Your class"
-        OnboardingStep.PLAN_REVIEW -> "Review your plan"
+        OnboardingStep.BASIC_PROFILE -> "Physical profile"
+        OnboardingStep.TRAINING_BACKGROUND -> "Training history"
+        OnboardingStep.ABILITY_SNAPSHOT -> "Personal benchmarks"
         else -> ""
     }
 
 private fun subtitleFor(step: OnboardingStep): String? =
     when (step) {
-        OnboardingStep.ABILITY_SNAPSHOT -> "Optional — comfortable recent numbers only."
-        OnboardingStep.ACTIVITY_PREFERENCES -> "Optional — pick anything that appeals to you."
-        OnboardingStep.PLAN_REVIEW -> "You can edit anything later; this plan is provisional."
+        OnboardingStep.BASIC_PROFILE -> "Age and physiological sex are separate. BMI is calculated from height and weight."
+        OnboardingStep.ABILITY_SNAPSHOT -> "Unknown measures stay unassessed. No maximum-effort test is required."
         else -> null
     }

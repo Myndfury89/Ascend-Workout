@@ -22,14 +22,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,7 +52,6 @@ import com.ascend.core.designsystem.motion.AscendEasing
 import com.ascend.core.designsystem.motion.AscendMotionTokens
 import com.ascend.core.designsystem.motion.AscendVerb
 import com.ascend.core.designsystem.motion.LocalMotionSpec
-import com.ascend.core.designsystem.textanim.BackgroundCharacters
 import com.ascend.core.designsystem.textanim.TRAINING_GROUNDS_ENTRANCE_MS
 import com.ascend.core.designsystem.textanim.TrainingGroundsHeader
 import com.ascend.core.designsystem.textanim.TrainingGroundsSectionHeading
@@ -84,6 +80,8 @@ fun TrainingGroundsScreen(
     viewModel: TrainingGroundsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val realmViewModel: com.ascend.core.designsystem.realm.RealmAtmosphereViewModel = hiltViewModel()
+    val realmState by realmViewModel.state.collectAsStateWithLifecycle()
     TrainingGroundsContent(
         state = state,
         onBack = onBack,
@@ -91,6 +89,13 @@ fun TrainingGroundsScreen(
         onTabChange = viewModel::onTabChange,
         onToggleFavorite = viewModel::onToggleFavorite,
         onExerciseSelected = onOpenLogWorkout,
+        realmBar = {
+            com.ascend.core.designsystem.realm.RealmModeBar(
+                state = realmState,
+                onMode = realmViewModel::setMode,
+                onChoose = realmViewModel::chooseRealm,
+            )
+        },
     )
 }
 
@@ -103,6 +108,7 @@ fun TrainingGroundsContent(
     onTabChange: (TrainingGroundsTab) -> Unit = {},
     onToggleFavorite: (String) -> Unit = {},
     onExerciseSelected: (String) -> Unit = {},
+    realmBar: @Composable () -> Unit = {},
 ) {
     val spec = LocalMotionSpec.current
     val entrance = remember { Animatable(0f) }
@@ -129,7 +135,6 @@ fun TrainingGroundsContent(
             else -> "$visibleCount exercises"
         }
     Box(Modifier.fillMaxSize()) {
-        BackgroundCharacters()
         Column(
             Modifier
                 .fillMaxSize()
@@ -138,7 +143,11 @@ fun TrainingGroundsContent(
         ) {
             TextButton(onClick = onBack) { Text(BACK_LABEL) }
             TrainingGroundsHeader(title = TITLE, tagline = TAGLINE)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
+            com.ascend.core.designsystem.neon.RuneBand()
+            Spacer(Modifier.height(8.dp))
+            realmBar()
+            Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = state.query,
                 onValueChange = onQueryChange,
@@ -295,21 +304,24 @@ private fun ExerciseRowCard(
 ) {
     val exercise = row.exercise
     Spacer(Modifier.height(8.dp))
-    Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)),
+    com.ascend.core.designsystem.neon.NeonGlassPanel(
         modifier =
             modifier
                 .fillMaxWidth()
                 .clickable { onExerciseSelected(exercise.id) }
                 .semantics { contentDescription = "Open ${exercise.name}" },
+        contentPadding = 10.dp,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(exercise.name, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    exercise.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
                 Spacer(Modifier.height(4.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -334,7 +346,11 @@ private fun AttributeChip(exercise: Exercise) {
         onClick = {},
         enabled = false,
         label = { Text(exercise.primaryAttribute.name, maxLines = 1) },
-        colors = AssistChipDefaults.assistChipColors(),
+        colors =
+            AssistChipDefaults.assistChipColors(
+                disabledLabelColor = MaterialTheme.colorScheme.onSurface,
+                disabledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+            ),
     )
 }
 

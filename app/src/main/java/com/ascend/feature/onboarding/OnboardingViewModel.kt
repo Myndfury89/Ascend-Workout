@@ -75,7 +75,7 @@ class OnboardingViewModel
                 _uiState.update {
                     it.copy(
                         loading = false,
-                        currentStep = saved?.currentStep ?: OnboardingStep.WELCOME,
+                        currentStep = resumeAssessmentStep(saved?.currentStep),
                         draft = draft,
                         ageSafetyCategory = category,
                         classDefinitions = definitions,
@@ -106,7 +106,7 @@ class OnboardingViewModel
 
         fun back() {
             val current = _uiState.value.currentStep
-            val previous = OnboardingStep.entries.getOrNull(current.ordinal - 1) ?: return
+            val previous = previousAssessmentStep(current) ?: return
             _uiState.update { it.copy(currentStep = previous, validationError = null) }
         }
 
@@ -119,8 +119,14 @@ class OnboardingViewModel
                 return
             }
             val current = state.currentStep
-            val nextStep = OnboardingStep.entries.getOrNull(current.ordinal + 1) ?: return
-            viewModelScope.launch { advanceTo(current, nextStep, skip) }
+            val nextStep = nextAssessmentStep(current)
+            if (nextStep == null) {
+                return
+            } else if (nextStep == OnboardingStep.COMPLETION) {
+                recordOrigin()
+            } else {
+                viewModelScope.launch { advanceTo(current, nextStep, skip) }
+            }
         }
 
         private suspend fun advanceTo(
@@ -195,29 +201,75 @@ class OnboardingViewModel
             _uiState.update { it.copy(plan = plan.copy(assessmentSuggestions = suggestions)) }
         }
 
-        /** Finalize onboarding: create the profile + persist everything, then route to Status. */
+        /** Save the origin record and show the closing screen. Completion is marked only after Begin. */
+        fun recordOrigin() {
+            val state = _uiState.value
+            if (state.ageIneligible || state.completed) return
+            viewModelScope.launch { recordOriginNow() }
+        }
+
+        private suspend fun recordOriginNow() {
+            val state = _uiState.value
+            if (state.ageIneligible || state.completed) return
+            val now = System.currentTimeMillis()
+            val category = state.ageSafetyCategory
+            val draft = withPreservedDefaults(state.draft)
+            playerRepository.ensureLocalPlayer(draft.displayName.ifBlank { "Hunter" })
+            onboardingRepository.saveDisplayName(userId, draft.displayName.ifBlank { "Hunter" })
+            playerRepository.setWeightUnit(userId, draft.weightUnit)
+            onboardingRepository.saveSafetyProfile(userId, category, ageClassifier.socialDefaults(category))
+            onboardingRepository.saveAssessment(draft.toAssessment(userId, category, now))
+            val assessment = draft.toAssessment(userId, category, now)
+            val affinity = affinityAssessor.assess(assessment, classRepository.definitions())
+            val selectable =
+                selectableClassIds(
+                    state.classDefinitions,
+                    state.awakeClassIds,
+                    affinity.recommendedClassId,
+                )
+            val selected =
+                when {
+                    draft.selectedClassId == null -> affinity.recommendedClassId
+                    draft.selectedClassId in selectable -> draft.selectedClassId
+                    else -> affinity.recommendedClassId
+                }
+            val ready = state.copy(draft = draft.copy(selectedClassId = selected), affinity = affinity)
+            saveClassSelection(ready)
+            onboardingRepository.saveAffinity(userId, affinity, now)
+            val candidates =
+                questTemplateRepository.getTemplates().mapNotNull { template ->
+                    QuestActivityProfileCatalog.forTemplate(template.id)?.let { QuestPlanCandidate(template, it) }
+                }
+            val skipped = onboardingRepository.getState(userId)?.skippedSteps ?: emptySet()
+            val plan =
+                planGenerator.generate(assessment, candidates, now).copy(
+                    assessmentSuggestions = assessmentSuggester.suggest(assessment, skipped),
+                )
+            onboardingRepository.savePlan(plan)
+            initialQuestSchedule.create(userId, plan)
+            onboardingRepository.saveState(
+                userId,
+                (onboardingRepository.getState(userId) ?: OnboardingState(startedAt = now)).copy(
+                    currentStep = OnboardingStep.COMPLETION,
+                ),
+            )
+            _uiState.update {
+                it.copy(
+                    draft = draft.copy(selectedClassId = selected),
+                    affinity = affinity,
+                    plan = plan,
+                    currentStep = OnboardingStep.COMPLETION,
+                )
+            }
+        }
+
+        /** Mark onboarding complete only after the closing screen's Begin action. */
         fun complete() {
             val state = _uiState.value
             if (state.ageIneligible || state.completed) return
             viewModelScope.launch {
+                recordOriginNow()
                 val now = System.currentTimeMillis()
-                val category = state.ageSafetyCategory
-                val draft = state.draft
-                // Profile must exist first (safety/assessment/class/completion all attach to it).
-                playerRepository.ensureLocalPlayer(draft.displayName.ifBlank { "Hunter" })
-                onboardingRepository.saveDisplayName(userId, draft.displayName.ifBlank { "Hunter" })
-                playerRepository.setWeightUnit(userId, draft.weightUnit)
-                onboardingRepository.saveSafetyProfile(userId, category, ageClassifier.socialDefaults(category))
-                onboardingRepository.saveAssessment(draft.toAssessment(userId, category, now))
-                // Profile exists, so the awakening foreign key can be written before the selection.
-                saveClassSelection(state)
-                state.affinity?.let { onboardingRepository.saveAffinity(userId, it, now) }
-                state.plan?.let { plan ->
-                    onboardingRepository.savePlan(plan)
-                    // Realize the provisional plan into real starting Daily Quests via the existing
-                    // quest infrastructure (idempotent; awards nothing until actually completed).
-                    initialQuestSchedule.create(userId, plan)
-                }
                 onboardingRepository.saveState(
                     userId,
                     (onboardingRepository.getState(userId) ?: OnboardingState(startedAt = now)).copy(
@@ -281,11 +333,11 @@ class OnboardingViewModel
                     when {
                         d.displayName.isBlank() -> "Enter a display name to continue."
                         d.ageRange == null -> "Select an age range to continue."
+                        !d.safetyAcknowledged -> "Please acknowledge the safety note to continue."
                         else -> null
                     }
-                OnboardingStep.GOALS -> if (d.primaryGoal == null) "Choose a primary goal to continue." else null
                 OnboardingStep.TRAINING_BACKGROUND ->
-                    if (d.trainingFrequency == null) "Tell us how often you've trained recently." else null
+                    if (d.trainingFrequency == null) "Choose how you want to begin." else null
                 OnboardingStep.EQUIPMENT_ENVIRONMENT -> if (d.environment == null) "Select where you'll train." else null
                 OnboardingStep.AVAILABILITY ->
                     when {
@@ -299,6 +351,48 @@ class OnboardingViewModel
             }
         }
     }
+
+private fun resumeAssessmentStep(saved: OnboardingStep?): OnboardingStep =
+    when (saved) {
+        null, OnboardingStep.WELCOME -> OnboardingStep.WELCOME
+        OnboardingStep.BASIC_PROFILE, OnboardingStep.GOALS, OnboardingStep.PHYSIOLOGY_LIMITATIONS ->
+            OnboardingStep.BASIC_PROFILE
+        OnboardingStep.TRAINING_BACKGROUND, OnboardingStep.ACTIVITY_PREFERENCES,
+        OnboardingStep.EQUIPMENT_ENVIRONMENT, OnboardingStep.AVAILABILITY,
+        -> OnboardingStep.TRAINING_BACKGROUND
+        OnboardingStep.ABILITY_SNAPSHOT, OnboardingStep.CLASS_AFFINITY, OnboardingStep.PLAN_REVIEW ->
+            OnboardingStep.ABILITY_SNAPSHOT
+        OnboardingStep.COMPLETION -> OnboardingStep.COMPLETION
+    }
+
+private fun nextAssessmentStep(current: OnboardingStep): OnboardingStep? =
+    when (current) {
+        OnboardingStep.WELCOME -> OnboardingStep.BASIC_PROFILE
+        OnboardingStep.BASIC_PROFILE -> OnboardingStep.TRAINING_BACKGROUND
+        OnboardingStep.TRAINING_BACKGROUND -> OnboardingStep.ABILITY_SNAPSHOT
+        OnboardingStep.ABILITY_SNAPSHOT -> OnboardingStep.COMPLETION
+        else -> null
+    }
+
+private fun previousAssessmentStep(current: OnboardingStep): OnboardingStep? =
+    when (current) {
+        OnboardingStep.BASIC_PROFILE -> OnboardingStep.WELCOME
+        OnboardingStep.TRAINING_BACKGROUND -> OnboardingStep.BASIC_PROFILE
+        OnboardingStep.ABILITY_SNAPSHOT -> OnboardingStep.TRAINING_BACKGROUND
+        OnboardingStep.COMPLETION -> OnboardingStep.ABILITY_SNAPSHOT
+        else -> null
+    }
+
+private fun withPreservedDefaults(draft: OnboardingDraft): OnboardingDraft =
+    draft.copy(
+        primaryGoal = draft.primaryGoal ?: com.ascend.core.model.onboarding.PrimaryGoal.GENERAL_HEALTH,
+        environment = draft.environment ?: com.ascend.core.model.onboarding.TrainingEnvironment.HOME,
+        trainingDays = draft.trainingDays ?: com.ascend.core.model.onboarding.TrainingDaysPerWeek.FLEXIBLE,
+        sessionDuration = draft.sessionDuration ?: com.ascend.core.model.onboarding.SessionDuration.MIN_20_30,
+        trainingFrequency =
+            draft.trainingFrequency
+                ?: com.ascend.core.model.onboarding.TrainingFrequency.NEW_OR_RETURNING,
+    )
 
 private val awakeningEvidenceJson = Json { ignoreUnknownKeys = true }
 

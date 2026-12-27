@@ -35,78 +35,81 @@ fun AscendApp() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
 
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                TopLevelDestination.entries.forEach { destination ->
-                    val selected =
-                        currentDestination?.hierarchy?.any {
-                            it.hasRoute(destination.route::class)
-                        } == true
-                    val label = stringResource(destination.labelRes)
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            navController.navigate(destination.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
+    com.ascend.core.designsystem.realm.RealmAtmosphere(onboarding = false) {
+        Scaffold(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            bottomBar = {
+                NavigationBar {
+                    TopLevelDestination.entries.forEach { destination ->
+                        val selected =
+                            currentDestination?.hierarchy?.any {
+                                it.hasRoute(destination.route::class)
+                            } == true
+                        val label = stringResource(destination.labelRes)
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                navController.navigate(destination.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
-                                launchSingleTop = true
-                                restoreState = true
+                            },
+                            icon = { Icon(destination.icon, contentDescription = null) },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+            },
+        ) { padding ->
+            NavHost(
+                navController = navController,
+                startDestination = Status,
+                modifier = Modifier.padding(padding),
+            ) {
+                composable<Status> {
+                    StatusScreen(
+                        onViewBuild = { navController.navigate(BuildAnalysis) },
+                        onAccount = {
+                            if (CommunityAccess.accountEntryVisible(CommunityFeatures.isEnabled)) {
+                                navController.navigate(Account)
                             }
                         },
-                        icon = { Icon(destination.icon, contentDescription = null) },
-                        label = { Text(label) },
                     )
                 }
-            }
-        },
-    ) { padding ->
-        NavHost(
-            navController = navController,
-            startDestination = Status,
-            modifier = Modifier.padding(padding),
-        ) {
-            composable<Status> {
-                StatusScreen(
-                    onViewBuild = { navController.navigate(BuildAnalysis) },
-                    onAccount = {
-                        if (CommunityAccess.accountEntryVisible(CommunityFeatures.isEnabled)) {
-                            navController.navigate(Account)
-                        }
-                    },
+                composable<Quests> {
+                    QuestsScreen(onQuestClick = { questId -> navController.navigate(ActiveQuest(questId)) })
+                }
+                composable<Workout> {
+                    WorkoutScreen(
+                        onLogWorkout = { navController.navigate(LogWorkout()) },
+                        onOpenTrainingGrounds = { navController.navigate(TrainingGrounds) },
+                    )
+                }
+                composable<TrainingGrounds> {
+                    TrainingGroundsScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenLogWorkout = { exerciseId -> navController.navigate(LogWorkout(exerciseId)) },
+                    )
+                }
+                composable<Calendar> { CalendarScreen() }
+                composable<Progress> { ProgressScreen() }
+                composable<ActiveQuest> {
+                    ActiveQuestScreen(onBack = { navController.popBackStack() })
+                }
+                composable<LogWorkout> {
+                    LogWorkoutScreen(onBack = { navController.popBackStack() })
+                }
+                composable<BuildAnalysis> {
+                    BuildIdentityScreen(onBack = { navController.popBackStack() })
+                }
+                communityDestinations(
+                    navController = navController,
+                    communityEnabled = CommunityFeatures.isEnabled,
                 )
             }
-            composable<Quests> {
-                QuestsScreen(onQuestClick = { questId -> navController.navigate(ActiveQuest(questId)) })
-            }
-            composable<Workout> {
-                WorkoutScreen(
-                    onLogWorkout = { navController.navigate(LogWorkout()) },
-                    onOpenTrainingGrounds = { navController.navigate(TrainingGrounds) },
-                )
-            }
-            composable<TrainingGrounds> {
-                TrainingGroundsScreen(
-                    onBack = { navController.popBackStack() },
-                    onOpenLogWorkout = { exerciseId -> navController.navigate(LogWorkout(exerciseId)) },
-                )
-            }
-            composable<Calendar> { CalendarScreen() }
-            composable<Progress> { ProgressScreen() }
-            composable<ActiveQuest> {
-                ActiveQuestScreen(onBack = { navController.popBackStack() })
-            }
-            composable<LogWorkout> {
-                LogWorkoutScreen(onBack = { navController.popBackStack() })
-            }
-            composable<BuildAnalysis> {
-                BuildIdentityScreen(onBack = { navController.popBackStack() })
-            }
-            communityDestinations(
-                navController = navController,
-                communityEnabled = CommunityFeatures.isEnabled,
-            )
         }
     }
 }

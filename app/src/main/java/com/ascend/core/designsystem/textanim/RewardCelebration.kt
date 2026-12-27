@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ascend.core.designsystem.component.PrimaryActionButton
 import com.ascend.core.designsystem.motion.AscendVerb
 import com.ascend.core.designsystem.motion.LocalMotionSpec
@@ -53,7 +54,6 @@ import com.ascend.core.designsystem.theme.Aqua
 import com.ascend.core.designsystem.theme.AttributeAccent
 import com.ascend.core.designsystem.theme.CharcoalOutline
 import com.ascend.core.designsystem.theme.CharcoalSurface
-import com.ascend.core.designsystem.theme.StatusPalette
 import com.ascend.core.designsystem.theme.TextMuted
 import com.ascend.core.designsystem.theme.TextPrimary
 import com.ascend.core.model.AttributeType
@@ -110,7 +110,18 @@ fun RewardCelebration(
                 decorFitsSystemWindows = false,
             ),
     ) {
-        RewardCelebrationContent(model = model, onContinue = onContinue, modifier = modifier)
+        val atmosphere = androidx.hilt.navigation.compose.hiltViewModel<com.ascend.core.designsystem.realm.RealmAtmosphereViewModel>()
+        val realmState by atmosphere.state.collectAsStateWithLifecycle()
+        RewardCelebrationContent(
+            model = model,
+            onContinue = onContinue,
+            modifier = modifier,
+            realm = realmState.realm,
+            showCharacter = realmState.showCharacter,
+            classId = realmState.classId,
+            sex = realmState.sex,
+            lowPerformance = realmState.lowPerformance,
+        )
     }
 }
 
@@ -119,6 +130,11 @@ internal fun RewardCelebrationContent(
     model: RewardCelebrationModel,
     onContinue: () -> Unit,
     modifier: Modifier = Modifier,
+    realm: com.ascend.core.designsystem.realm.RealmDefinition = com.ascend.core.designsystem.realm.RealmCatalog.realmForLevel(1),
+    showCharacter: Boolean = false,
+    classId: String? = null,
+    sex: com.ascend.core.model.onboarding.OptionalSex = com.ascend.core.model.onboarding.OptionalSex.NOT_SET,
+    lowPerformance: Boolean = false,
 ) {
     val spec = LocalMotionSpec.current
     val durationMs = if (model.leveledUp) CELEBRATION_LEVEL_UP_MS else CELEBRATION_STANDARD_MS
@@ -182,11 +198,17 @@ internal fun RewardCelebrationContent(
     Box(
         modifier
             .fillMaxSize()
-            .background(StatusPalette.groundDeep)
             .safeDrawingPadding()
             .clickable(onClick = skipToEnd),
     ) {
-        BackgroundCharacters()
+        com.ascend.core.designsystem.realm.RealmEnvironment(
+            realm = realm,
+            lowPerformance = lowPerformance,
+            levelUpTint = if (model.leveledUp) Color(0xFFA98BFF) else null,
+        )
+        if (showCharacter) {
+            com.ascend.core.designsystem.realm.AscendedPortrait(classId = classId, sex = sex)
+        }
         if (spec.reducedMotion && clock.value < 1f) {
             val cue = sin(Math.PI * clock.value).toFloat()
             Box(Modifier.fillMaxSize().background(Aqua.copy(alpha = 0.16f * cue)))
@@ -302,7 +324,7 @@ internal fun RewardCelebrationContent(
                 onClick = skipToEnd,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             ) {
-                Text(if (settled) "Ready" else "Skip", color = Aqua)
+                Text(if (settled) "Ready" else "Skip", color = Color(0xFFE6EAF2))
             }
             PrimaryActionButton(
                 text = "Continue",

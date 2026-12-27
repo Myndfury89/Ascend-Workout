@@ -145,7 +145,12 @@ data class OnboardingUiState(
 ) {
     /** The ordered content steps shown in the progress indicator (Welcome/Completion excluded). */
     val progressSteps: List<OnboardingStep>
-        get() = OnboardingStep.entries.filter { it != OnboardingStep.WELCOME && it != OnboardingStep.COMPLETION }
+        get() =
+            listOf(
+                OnboardingStep.BASIC_PROFILE,
+                OnboardingStep.TRAINING_BACKGROUND,
+                OnboardingStep.ABILITY_SNAPSHOT,
+            )
 
     /** 1-based position of the current step among content steps, or 0 for Welcome/Completion. */
     val progressIndex: Int get() = progressSteps.indexOf(currentStep) + 1

@@ -147,7 +147,7 @@ fun StatusScreen(
         label = "sweep",
     )
 
-    Box(modifier.fillMaxSize().background(StatusPalette.groundDeep)) {
+    Box(modifier.fillMaxSize()) {
         StatusAtmosphere(sweep = sweep)
         StatusFog(running = ambient)
         StatusParticleField(running = ambient)

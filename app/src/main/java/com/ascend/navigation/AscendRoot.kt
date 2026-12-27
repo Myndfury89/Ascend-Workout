@@ -49,7 +49,10 @@ fun AscendRoot(viewModel: RootGateViewModel = hiltViewModel()) {
     when (route) {
         RootRoute.LOADING ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        RootRoute.ONBOARDING -> OnboardingScreen()
+        RootRoute.ONBOARDING ->
+            com.ascend.core.designsystem.realm.RealmAtmosphere(onboarding = true) {
+                OnboardingScreen()
+            }
         RootRoute.MAIN -> AscendApp()
     }
 }

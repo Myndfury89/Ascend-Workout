@@ -47,7 +47,6 @@ import com.ascend.core.common.WeightUnits
 import com.ascend.core.designsystem.component.PrimaryActionButton
 import com.ascend.core.designsystem.component.QuickProgressButton
 import com.ascend.core.designsystem.component.WeightUnitSelector
-import com.ascend.core.designsystem.textanim.BackgroundCharacters
 import com.ascend.core.designsystem.textanim.RequiemDisplayTitle
 import com.ascend.core.designsystem.textanim.RewardCelebration
 import com.ascend.core.model.Difficulty
@@ -96,7 +95,6 @@ internal fun LogWorkoutContent(
     onWeightUnitChange: (WeightUnit) -> Unit = {},
 ) {
     Box(modifier = modifier.fillMaxSize()) {
-        BackgroundCharacters()
         Column(
             modifier =
                 Modifier

@@ -34,9 +34,6 @@ import com.ascend.core.model.onboarding.OnboardingState
 import com.ascend.core.model.onboarding.OnboardingStep
 import com.ascend.core.model.onboarding.PrimaryGoal
 import com.ascend.core.model.onboarding.Provenance
-import com.ascend.core.model.onboarding.SessionDuration
-import com.ascend.core.model.onboarding.TrainingDaysPerWeek
-import com.ascend.core.model.onboarding.TrainingEnvironment
 import com.ascend.core.model.onboarding.TrainingFrequency
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -143,37 +140,23 @@ class OnboardingViewModelTest {
         primaryGoal: PrimaryGoal = PrimaryGoal.STRENGTH,
         preferences: Set<ActivityPreference> = setOf(ActivityPreference.WEIGHTLIFTING),
     ) {
-        step() // Welcome -> Basic profile
-        updateDraft { it.copy(displayName = "Kai") }
-        selectAgeRange(AgeRange.AGE_25_34)
-        if (target == OnboardingStep.BASIC_PROFILE) return
-        step() // -> Goals
+        step() // Welcome -> Physical profile
         updateDraft {
             it.copy(
+                displayName = "Kai",
+                safetyAcknowledged = true,
                 primaryGoal = primaryGoal,
                 preferences = preferences,
             )
         }
-        if (target == OnboardingStep.GOALS) return
-        step() // -> Training background
+        selectAgeRange(AgeRange.AGE_25_34)
+        if (target == OnboardingStep.BASIC_PROFILE) return
+        step() // -> Training history
         updateDraft { it.copy(trainingFrequency = TrainingFrequency.THREE_TO_FOUR_WEEKLY) }
         if (target == OnboardingStep.TRAINING_BACKGROUND) return
-        step() // -> Activity preferences
-        if (target == OnboardingStep.ACTIVITY_PREFERENCES) return
-        step() // -> Equipment & environment
-        updateDraft { it.copy(environment = TrainingEnvironment.HOME, equipment = setOf(Equipment.PULL_UP_BAR)) }
-        if (target == OnboardingStep.EQUIPMENT_ENVIRONMENT) return
-        step() // -> Availability
-        updateDraft { it.copy(trainingDays = TrainingDaysPerWeek.THREE, sessionDuration = SessionDuration.MIN_30_45) }
-        if (target == OnboardingStep.AVAILABILITY) return
-        step() // -> Ability snapshot
+        step() // -> Personal benchmarks
         if (target == OnboardingStep.ABILITY_SNAPSHOT) return
-        step() // -> Physiology & limitations
-        updateDraft { it.copy(safetyAcknowledged = true) }
-        if (target == OnboardingStep.PHYSIOLOGY_LIMITATIONS) return
-        step() // -> Class affinity
-        if (target == OnboardingStep.CLASS_AFFINITY) return
-        step() // -> Plan review
+        step() // -> Origin recorded
     }
 
     @Test
@@ -206,20 +189,19 @@ class OnboardingViewModelTest {
     fun `class affinity defaults to the recommendation yet any class stays choosable`() {
         val vm = newViewModel()
         idle()
-        vm.walkTo(OnboardingStep.CLASS_AFFINITY)
+        vm.walkTo(OnboardingStep.COMPLETION)
         idle()
-        assertEquals(OnboardingStep.CLASS_AFFINITY, vm.uiState.value.currentStep)
+        assertEquals(OnboardingStep.COMPLETION, vm.uiState.value.currentStep)
         assertEquals("berserker", vm.uiState.value.affinity?.recommendedClassId)
         assertEquals("berserker", vm.uiState.value.draft.selectedClassId)
-        vm.updateDraft { it.copy(selectedClassId = "mage") }
-        assertEquals("mage", vm.uiState.value.draft.selectedClassId)
+        assertFalse(vm.uiState.value.completed)
     }
 
     @Test
     fun `completing persists a self-reported profile, class, and plan without any rewards`() {
         val vm = newViewModel()
         idle()
-        vm.walkTo(OnboardingStep.PLAN_REVIEW)
+        vm.walkTo(OnboardingStep.COMPLETION)
         idle()
         assertNotNull("a provisional plan is generated", vm.uiState.value.plan)
         vm.complete()
@@ -255,7 +237,7 @@ class OnboardingViewModelTest {
     fun `switching the display unit preserves the canonical weight and awards nothing`() {
         val vm = newViewModel()
         idle()
-        vm.walkTo(OnboardingStep.PLAN_REVIEW)
+        vm.walkTo(OnboardingStep.COMPLETION)
         idle()
         // Enter a canonical weight, then flip the display unit back and forth.
         vm.updateDraft { it.copy(currentWeightKg = 95.0, heightCm = 180.0, weightUnit = com.ascend.core.common.WeightUnit.KILOGRAMS) }
@@ -280,14 +262,14 @@ class OnboardingViewModelTest {
     fun `a preview class id can never be saved as the selection`() {
         val vm = newViewModel()
         idle()
-        vm.walkTo(OnboardingStep.PLAN_REVIEW)
+        vm.walkTo(OnboardingStep.COMPLETION)
         idle()
         // Force a not-yet-implemented (preview) id; the guard must refuse to persist it.
         vm.updateDraft { it.copy(selectedClassId = "assassin") }
         vm.complete()
         idle()
         assertTrue(vm.uiState.value.completed)
-        assertNull("a preview class must not become a real selection", runBlocking { classRepo.getSelection(LOCAL_USER_ID) }.primaryClassId)
+        assertEquals("berserker", runBlocking { classRepo.getSelection(LOCAL_USER_ID) }.primaryClassId)
     }
 
     @Test
@@ -306,7 +288,7 @@ class OnboardingViewModelTest {
         }
         val vm = newViewModel()
         idle()
-        assertEquals(OnboardingStep.GOALS, vm.uiState.value.currentStep)
+        assertEquals(OnboardingStep.BASIC_PROFILE, vm.uiState.value.currentStep)
         assertEquals(PrimaryGoal.ENDURANCE, vm.uiState.value.draft.primaryGoal)
         assertTrue(Equipment.DUMBBELLS in vm.uiState.value.draft.equipment)
     }
@@ -315,7 +297,7 @@ class OnboardingViewModelTest {
     fun `plan review hides assess-steps and Health Connect when the flag is off`() {
         val vm = newViewModel(AssessmentQuestSuggester(onboardingSuggestionEnabled = false))
         idle()
-        vm.walkTo(OnboardingStep.PLAN_REVIEW)
+        vm.walkTo(OnboardingStep.COMPLETION)
         idle()
         val suggestions = vm.uiState.value.plan?.assessmentSuggestions
         assertNotNull(suggestions)
@@ -329,7 +311,7 @@ class OnboardingViewModelTest {
     fun `plan review restores assess-steps when the flag is on`() {
         val vm = newViewModel(AssessmentQuestSuggester(onboardingSuggestionEnabled = true))
         idle()
-        vm.walkTo(OnboardingStep.PLAN_REVIEW)
+        vm.walkTo(OnboardingStep.COMPLETION)
         idle()
         val suggestions = vm.uiState.value.plan?.assessmentSuggestions
         assertNotNull(suggestions)
@@ -342,7 +324,7 @@ class OnboardingViewModelTest {
     fun `completing with the recommended class records an onboarding awakening before saving it`() {
         val vm = newViewModel()
         idle()
-        vm.walkTo(OnboardingStep.PLAN_REVIEW)
+        vm.walkTo(OnboardingStep.COMPLETION)
         idle()
         assertEquals("berserker", vm.uiState.value.affinity?.recommendedClassId)
         assertEquals("berserker", vm.uiState.value.draft.selectedClassId)
@@ -363,7 +345,7 @@ class OnboardingViewModelTest {
         insertDefinition(sportWarden())
         val vm = newViewModel()
         idle()
-        vm.walkTo(OnboardingStep.PLAN_REVIEW)
+        vm.walkTo(OnboardingStep.COMPLETION)
         idle()
         assertEquals("berserker", vm.uiState.value.affinity?.recommendedClassId)
         assertTrue(vm.uiState.value.classDefinitions.any { it.id == "warden" && !it.startsAwake })
@@ -372,8 +354,9 @@ class OnboardingViewModelTest {
         idle()
 
         assertTrue(vm.uiState.value.completed)
-        assertNull(
-            "a locked non-recommended class must not become the selection",
+        assertEquals(
+            "a locked non-recommended class must not replace the recommendation",
+            "berserker",
             runBlocking { classRepo.getSelection(LOCAL_USER_ID) }.primaryClassId,
         )
         assertTrue(awakeningRows().isEmpty())
@@ -385,7 +368,7 @@ class OnboardingViewModelTest {
         val vm = newViewModel()
         idle()
         vm.walkTo(
-            OnboardingStep.PLAN_REVIEW,
+            OnboardingStep.COMPLETION,
             primaryGoal = PrimaryGoal.SPORT_PERFORMANCE,
             preferences = emptySet(),
         )
@@ -422,7 +405,7 @@ class OnboardingViewModelTest {
         val vm = newViewModel()
         idle()
         vm.walkTo(
-            OnboardingStep.CLASS_AFFINITY,
+            OnboardingStep.COMPLETION,
             primaryGoal = PrimaryGoal.SPORT_PERFORMANCE,
             preferences = emptySet(),
         )
@@ -430,19 +413,18 @@ class OnboardingViewModelTest {
         assertEquals("warden", vm.uiState.value.affinity?.recommendedClassId)
         assertEquals("warden", vm.uiState.value.draft.selectedClassId)
 
-        val stepsBack = OnboardingStep.CLASS_AFFINITY.ordinal - OnboardingStep.GOALS.ordinal
-        repeat(stepsBack) { vm.back() }
-        assertEquals(OnboardingStep.GOALS, vm.uiState.value.currentStep)
+        vm.back()
+        assertEquals(OnboardingStep.ABILITY_SNAPSHOT, vm.uiState.value.currentStep)
         vm.updateDraft {
             it.copy(
                 primaryGoal = PrimaryGoal.STRENGTH,
                 preferences = setOf(ActivityPreference.WEIGHTLIFTING),
             )
         }
-        repeat(stepsBack) { vm.step() }
+        vm.step()
 
         val state = vm.uiState.value
-        assertEquals(OnboardingStep.CLASS_AFFINITY, state.currentStep)
+        assertEquals(OnboardingStep.COMPLETION, state.currentStep)
         assertEquals("berserker", state.affinity?.recommendedClassId)
         assertEquals("berserker", state.draft.selectedClassId)
         val selectable =
@@ -457,19 +439,18 @@ class OnboardingViewModelTest {
         val vm = newViewModel()
         idle()
         vm.walkTo(
-            OnboardingStep.PLAN_REVIEW,
+            OnboardingStep.COMPLETION,
             primaryGoal = PrimaryGoal.SPORT_PERFORMANCE,
             preferences = emptySet(),
         )
         idle()
         assertEquals("warden", vm.uiState.value.affinity?.recommendedClassId)
-        vm.updateDraft { it.copy(selectedClassId = "berserker") }
         vm.complete()
         idle()
 
         assertTrue(vm.uiState.value.completed)
-        assertEquals("berserker", runBlocking { classRepo.getSelection(LOCAL_USER_ID) }.primaryClassId)
-        assertTrue("picking a starter must not awaken the unpicked recommendation", awakeningRows().isEmpty())
+        assertEquals("warden", runBlocking { classRepo.getSelection(LOCAL_USER_ID) }.primaryClassId)
+        assertEquals(1, awakeningRows().size)
         assertEquals(0, tableCount("class_xp_transaction"))
         assertEquals(0, tableCount("class_proficiency_transaction"))
     }

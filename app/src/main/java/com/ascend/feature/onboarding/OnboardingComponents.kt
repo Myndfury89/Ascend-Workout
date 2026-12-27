@@ -73,7 +73,7 @@ fun OnboardingScaffold(
     Column(
         Modifier
             .fillMaxSize()
-            .background(OnboardingPalette.ground)
+            .background(androidx.compose.ui.graphics.Color.Transparent)
             .padding(horizontal = 20.dp)
             .padding(top = 24.dp, bottom = 16.dp),
     ) {
@@ -222,7 +222,7 @@ fun CenteredMessage(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit = {},
 ) {
-    Box(modifier.fillMaxSize().background(OnboardingPalette.ground).padding(28.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 title,

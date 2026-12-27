@@ -4,6 +4,7 @@ import com.ascend.core.data.repository.AscendBuildEvidenceProvider
 import com.ascend.core.data.repository.BuildProfileRepositoryImpl
 import com.ascend.core.data.repository.ClassAwakeningRepositoryImpl
 import com.ascend.core.data.repository.ClassRepositoryImpl
+import com.ascend.core.data.repository.ExerciseFavoriteRepositoryImpl
 import com.ascend.core.data.repository.ExerciseVariationGraphRepositoryImpl
 import com.ascend.core.data.repository.OnboardingRepositoryImpl
 import com.ascend.core.data.repository.PlayerRepositoryImpl
@@ -18,6 +19,7 @@ import com.ascend.core.domain.build.BuildEvidenceProvider
 import com.ascend.core.domain.build.BuildProfileRepository
 import com.ascend.core.domain.classes.ClassAwakeningRepository
 import com.ascend.core.domain.repository.ClassRepository
+import com.ascend.core.domain.repository.ExerciseFavoriteRepository
 import com.ascend.core.domain.repository.ExerciseVariationGraphRepository
 import com.ascend.core.domain.repository.OnboardingRepository
 import com.ascend.core.domain.repository.PlayerRepository
@@ -67,6 +69,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindExerciseVariationGraphRepository(impl: ExerciseVariationGraphRepositoryImpl): ExerciseVariationGraphRepository
+
+    @Binds
+    abstract fun bindExerciseFavoriteRepository(impl: ExerciseFavoriteRepositoryImpl): ExerciseFavoriteRepository
 
     @Binds
     abstract fun bindSkillRepository(impl: SkillRepositoryImpl): SkillRepository

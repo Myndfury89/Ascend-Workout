@@ -1,17 +1,26 @@
+// Composable functions are PascalCase by Compose convention; the detekt baseline is not edited here.
+@file:Suppress("FunctionNaming")
+
 package com.ascend.feature.workouts
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -22,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -35,28 +45,36 @@ import java.util.Date
 @Composable
 fun WorkoutScreen(
     onLogWorkout: () -> Unit,
+    onOpenTrainingGrounds: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: WorkoutsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     Box(modifier = modifier.fillMaxSize()) {
-        if (!state.isLoading && state.workouts.isEmpty()) {
-            CenteredPlaceholder(
-                title = stringResource(R.string.dest_workout),
-                message = stringResource(R.string.workout_empty),
-                icon = Icons.Filled.FitnessCenter,
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-            ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        ) {
+            item {
+                Spacer(Modifier.height(12.dp))
+                TrainingGroundsEntryCard(onOpenTrainingGrounds)
+            }
+            if (!state.isLoading && state.workouts.isEmpty()) {
+                item {
+                    Spacer(Modifier.height(12.dp))
+                    CenteredPlaceholder(
+                        title = stringResource(R.string.dest_workout),
+                        message = stringResource(R.string.workout_empty),
+                        icon = Icons.Filled.FitnessCenter,
+                    )
+                }
+            } else {
                 items(state.workouts, key = { it.id }) { workout ->
                     Spacer(Modifier.height(12.dp))
                     WorkoutListCard(workout)
                 }
-                item { Spacer(Modifier.height(88.dp)) }
             }
+            item { Spacer(Modifier.height(88.dp)) }
         }
 
         ExtendedFloatingActionButton(
@@ -68,6 +86,47 @@ fun WorkoutScreen(
                     .align(Alignment.BottomEnd)
                     .padding(16.dp),
         )
+    }
+}
+
+private const val TRAINING_GROUNDS_TITLE = "Training Grounds"
+private const val TRAINING_GROUNDS_SUBTITLE = "Browse the exercise library, search, and favorite your training."
+
+@Composable
+internal fun TrainingGroundsEntryCard(onOpenTrainingGrounds: () -> Unit) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenTrainingGrounds),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Filled.Shield,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    TRAINING_GROUNDS_TITLE,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    TRAINING_GROUNDS_SUBTITLE,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                Icons.Filled.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

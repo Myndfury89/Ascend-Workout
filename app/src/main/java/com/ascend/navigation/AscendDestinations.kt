@@ -31,6 +31,10 @@ data object Progress
 @Serializable
 data class ActiveQuest(val questId: String)
 
+// Training Grounds library, pushed on top of the Workout tab (not a bottom-bar tab).
+@Serializable
+data object TrainingGrounds
+
 // Log-workout flow pushed on top of the Workout tab.
 @Serializable
 data object LogWorkout

@@ -25,6 +25,7 @@ import com.ascend.feature.dashboard.StatusScreen
 import com.ascend.feature.progress.ProgressScreen
 import com.ascend.feature.quests.ActiveQuestScreen
 import com.ascend.feature.quests.QuestsScreen
+import com.ascend.feature.training.TrainingGroundsScreen
 import com.ascend.feature.workouts.LogWorkoutScreen
 import com.ascend.feature.workouts.WorkoutScreen
 
@@ -80,7 +81,16 @@ fun AscendApp() {
                 QuestsScreen(onQuestClick = { questId -> navController.navigate(ActiveQuest(questId)) })
             }
             composable<Workout> {
-                WorkoutScreen(onLogWorkout = { navController.navigate(LogWorkout) })
+                WorkoutScreen(
+                    onLogWorkout = { navController.navigate(LogWorkout) },
+                    onOpenTrainingGrounds = { navController.navigate(TrainingGrounds) },
+                )
+            }
+            composable<TrainingGrounds> {
+                TrainingGroundsScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenLogWorkout = { navController.navigate(LogWorkout) },
+                )
             }
             composable<Calendar> { CalendarScreen() }
             composable<Progress> { ProgressScreen() }

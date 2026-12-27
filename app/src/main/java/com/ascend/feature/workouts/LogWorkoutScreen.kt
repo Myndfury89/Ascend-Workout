@@ -139,7 +139,12 @@ internal fun LogWorkoutContent(
         )
 
         Spacer(Modifier.height(20.dp))
-        AddSetSection(exercises = state.exercises, weightUnit = weightUnit, onAddSet = onAddSet)
+        AddSetSection(
+            exercises = state.exercises,
+            preselectedExerciseId = state.preselectedExerciseId,
+            weightUnit = weightUnit,
+            onAddSet = onAddSet,
+        )
 
         if (state.sets.isNotEmpty()) {
             Spacer(Modifier.height(20.dp))
@@ -182,36 +187,51 @@ internal fun LogWorkoutContent(
     }
 }
 
+// PascalCase is the Compose convention, and this form was already a baselined long method; the
+// detekt baseline is not edited here (the signature change for the search/preselect broke its match).
+@Suppress("FunctionNaming", "LongMethod")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddSetSection(
     exercises: List<Exercise>,
+    preselectedExerciseId: String?,
     weightUnit: WeightUnit,
     onAddSet: (Exercise, Int, Double?) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var selected by remember(exercises) { mutableStateOf(exercises.firstOrNull()) }
+    var selected by
+        remember(exercises, preselectedExerciseId) {
+            mutableStateOf(resolvePreselectedExercise(exercises, preselectedExerciseId))
+        }
+    // The picker field doubles as a search box: typing filters by name or category.
+    var search by remember(selected?.id) { mutableStateOf(selected?.name.orEmpty()) }
     var valueText by remember { mutableStateOf("") }
     var weightText by remember { mutableStateOf("") }
 
     Text(stringResource(R.string.workout_add_set), style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(8.dp))
 
+    // Show the full list when the field still holds the current selection; otherwise filter by text.
+    val filtered = if (search == selected?.name) exercises else filterLogExercises(exercises, search)
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
-            value = selected?.name ?: stringResource(R.string.workout_pick_exercise),
-            onValueChange = {},
-            readOnly = true,
+            value = search,
+            onValueChange = {
+                search = it
+                expanded = true
+            },
             label = { Text(stringResource(R.string.workout_exercise_label)) },
+            placeholder = { Text(stringResource(R.string.workout_pick_exercise)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryEditable),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            exercises.forEach { exercise ->
+            filtered.forEach { exercise ->
                 DropdownMenuItem(
                     text = { Text("${exercise.name}  ·  ${exercise.category}") },
                     onClick = {
                         selected = exercise
+                        search = exercise.name
                         expanded = false
                     },
                 )
@@ -256,6 +276,24 @@ private fun AddSetSection(
             weightText = ""
         },
     )
+}
+
+/** The exercise to preselect: the one matching [exerciseId], else the first in the catalog. */
+internal fun resolvePreselectedExercise(
+    exercises: List<Exercise>,
+    exerciseId: String?,
+): Exercise? = exercises.firstOrNull { it.id == exerciseId } ?: exercises.firstOrNull()
+
+/** Filter the picker by name or category, case-insensitive. A blank query returns everything. */
+internal fun filterLogExercises(
+    exercises: List<Exercise>,
+    query: String,
+): List<Exercise> {
+    val needle = query.trim().lowercase()
+    if (needle.isEmpty()) return exercises
+    return exercises.filter {
+        it.name.lowercase().contains(needle) || it.category.lowercase().contains(needle)
+    }
 }
 
 @Composable

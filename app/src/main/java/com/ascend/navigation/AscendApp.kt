@@ -82,14 +82,14 @@ fun AscendApp() {
             }
             composable<Workout> {
                 WorkoutScreen(
-                    onLogWorkout = { navController.navigate(LogWorkout) },
+                    onLogWorkout = { navController.navigate(LogWorkout()) },
                     onOpenTrainingGrounds = { navController.navigate(TrainingGrounds) },
                 )
             }
             composable<TrainingGrounds> {
                 TrainingGroundsScreen(
                     onBack = { navController.popBackStack() },
-                    onOpenLogWorkout = { navController.navigate(LogWorkout) },
+                    onOpenLogWorkout = { exerciseId -> navController.navigate(LogWorkout(exerciseId)) },
                 )
             }
             composable<Calendar> { CalendarScreen() }

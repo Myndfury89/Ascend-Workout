@@ -104,11 +104,11 @@ class OnboardingRenderTest {
     }
 
     @Test
-    fun `the plan review shows the on-device storage notice before first completion`() {
+    fun `the profile shows the storage warning before entering a name`() {
         compose.setContent {
             AscendTheme {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    PlanReviewStep(draft = OnboardingDraft(), plan = null)
+                    BasicProfileStep(draft = OnboardingDraft(), onDraft = {}, onAge = {})
                 }
             }
         }

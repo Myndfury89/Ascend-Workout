@@ -80,6 +80,12 @@ fun BasicProfileStep(
     onDraft: ((OnboardingDraft) -> OnboardingDraft) -> Unit,
     onAge: (AgeRange) -> Unit,
 ) {
+    DeviceStorageNotice(
+        containerColor = OnboardingPalette.card,
+        borderColor = OnboardingPalette.cardBorder,
+        textColor = OnboardingPalette.textMuted,
+    )
+    Spacer(Modifier.height(16.dp))
     FieldBlock("Display name") {
         var name by remember { mutableStateOf(draft.displayName) }
         OutlinedTextField(
@@ -347,14 +353,6 @@ fun PlanReviewStep(
             }
         }
     }
-    // Persistent on-device storage notice, directly above the final "Begin Ascending" action so it is
-    // seen before the first profile is ever created.
-    Spacer(Modifier.height(20.dp))
-    DeviceStorageNotice(
-        containerColor = OnboardingPalette.card,
-        borderColor = OnboardingPalette.cardBorder,
-        textColor = OnboardingPalette.textMuted,
-    )
 }
 
 @Composable

@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ascend.R
 
-/** Shared local-data warning for plan review and Status. */
+/** Shared local-data warning for profile setup and Status. */
 @Suppress("FunctionNaming") // Compose UI functions use PascalCase.
 @Composable
 fun DeviceStorageNotice(

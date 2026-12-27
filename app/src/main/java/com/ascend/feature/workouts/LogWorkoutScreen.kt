@@ -199,12 +199,18 @@ private fun AddSetSection(
     onAddSet: (Exercise, Int, Double?) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var selected by
+    // The route exercise (else the catalog default) seeds both the confirmed pick and the field text.
+    // Both are keyed on the catalog and route only, so an unrelated recomposition never discards an
+    // in-progress edit or silently rebuilds the selection.
+    val preselected =
         remember(exercises, preselectedExerciseId) {
-            mutableStateOf(resolvePreselectedExercise(exercises, preselectedExerciseId))
+            resolvePreselectedExercise(exercises, preselectedExerciseId)
         }
-    // The picker field doubles as a search box: typing filters by name or category.
-    var search by remember(selected?.id) { mutableStateOf(selected?.name.orEmpty()) }
+    // The picker field doubles as a search box: typing filters by name or category. `selected` is the
+    // exercise a set is actually logged against; it is only ever set by an explicit pick (or the
+    // initial preselection) and is cleared the moment the field is edited.
+    var selected by remember(exercises, preselectedExerciseId) { mutableStateOf(preselected) }
+    var search by remember(exercises, preselectedExerciseId) { mutableStateOf(preselected?.name.orEmpty()) }
     var valueText by remember { mutableStateOf("") }
     var weightText by remember { mutableStateOf("") }
 
@@ -217,6 +223,12 @@ private fun AddSetSection(
         OutlinedTextField(
             value = search,
             onValueChange = {
+                // Editing the field invalidates the prior pick immediately — even if the same name is
+                // typed back or the query is cleared, the text no longer stands for a chosen exercise.
+                // A fresh explicit pick from the menu is required before a set can be added, and any
+                // weight typed for the previous exercise is dropped so it cannot be logged unseen.
+                if (selected != null) weightText = ""
+                selected = null
                 search = it
                 expanded = true
             },
@@ -230,6 +242,10 @@ private fun AddSetSection(
                 DropdownMenuItem(
                     text = { Text("${exercise.name}  ·  ${exercise.category}") },
                     onClick = {
+                        // An explicit (re)pick. Reselecting the same exercise is honoured; dropping
+                        // weight when the exercise actually changes keeps a prior exercise's weight
+                        // from carrying over to a different one.
+                        if (selected?.id != exercise.id) weightText = ""
                         selected = exercise
                         search = exercise.name
                         expanded = false
@@ -271,7 +287,8 @@ private fun AddSetSection(
         onClick = {
             val ex = exercise ?: return@QuickProgressButton
             val v = parsedValue ?: return@QuickProgressButton
-            onAddSet(ex, v, weightText.toDoubleOrNull())
+            // Only a weighted exercise contributes weight; never forward a value whose field is hidden.
+            onAddSet(ex, v, if (weighted) weightText.toDoubleOrNull() else null)
             valueText = ""
             weightText = ""
         },

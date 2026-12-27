@@ -193,6 +193,12 @@ fun StatusScreen(
                 }
             }
         }
+
+        StatusCinematicOverlay(
+            data = data,
+            batchKey = state.pendingBatch,
+            hidden = questSummary != null,
+        )
     }
 }
 

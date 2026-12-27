@@ -1,6 +1,7 @@
 package com.ascend.feature.workouts
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -16,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -28,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ascend.R
@@ -47,6 +47,9 @@ import com.ascend.core.common.WeightUnits
 import com.ascend.core.designsystem.component.PrimaryActionButton
 import com.ascend.core.designsystem.component.QuickProgressButton
 import com.ascend.core.designsystem.component.WeightUnitSelector
+import com.ascend.core.designsystem.textanim.BackgroundCharacters
+import com.ascend.core.designsystem.textanim.RequiemDisplayTitle
+import com.ascend.core.designsystem.textanim.RewardCelebration
 import com.ascend.core.model.Difficulty
 import com.ascend.core.model.Exercise
 import com.ascend.core.model.WorkoutSet
@@ -92,92 +95,84 @@ internal fun LogWorkoutContent(
     weightUnit: WeightUnit = WeightUnit.KILOGRAMS,
     onWeightUnitChange: (WeightUnit) -> Unit = {},
 ) {
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
-            }
-            Text(stringResource(R.string.workout_log_action), style = MaterialTheme.typography.headlineMedium)
-        }
-
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = state.title,
-            onValueChange = onTitleChange,
-            label = { Text(stringResource(R.string.workout_title_label)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Spacer(Modifier.height(12.dp))
-        Text(stringResource(R.string.workout_difficulty_label), style = MaterialTheme.typography.labelLarge)
-        Spacer(Modifier.height(4.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Difficulty.entries.forEach { level ->
-                FilterChip(
-                    selected = state.difficulty == level,
-                    onClick = { onDifficultyChange(level) },
-                    label = { Text(level.displayName) },
+    Box(modifier = modifier.fillMaxSize()) {
+        BackgroundCharacters()
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                }
+                RequiemDisplayTitle(
+                    text = stringResource(R.string.workout_log_action),
+                    maxFontSize = 26.sp,
+                    modifier = Modifier.weight(1f),
                 )
             }
-        }
 
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(R.string.workout_weight_unit_label), style = MaterialTheme.typography.labelLarge)
-        Spacer(Modifier.height(4.dp))
-        WeightUnitSelector(selected = weightUnit, onSelect = onWeightUnitChange)
-        Text(
-            stringResource(R.string.workout_weight_unit_helper),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = state.title,
+                onValueChange = onTitleChange,
+                label = { Text(stringResource(R.string.workout_title_label)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
 
-        Spacer(Modifier.height(20.dp))
-        AddSetSection(exercises = state.exercises, weightUnit = weightUnit, onAddSet = onAddSet)
-
-        if (state.sets.isNotEmpty()) {
-            Spacer(Modifier.height(20.dp))
-            Text(stringResource(R.string.workout_logged_sets), style = MaterialTheme.typography.titleMedium)
-            state.sets.forEachIndexed { index, set ->
-                LoggedSetRow(index = index, set = set, weightUnit = weightUnit, onDelete = { onDeleteSet(set.id) })
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.workout_difficulty_label), style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.height(4.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Difficulty.entries.forEach { level ->
+                    FilterChip(
+                        selected = state.difficulty == level,
+                        onClick = { onDifficultyChange(level) },
+                        label = { Text(level.displayName) },
+                    )
+                }
             }
-        }
 
-        Spacer(Modifier.height(24.dp))
-        PrimaryActionButton(
-            text = stringResource(R.string.workout_finish),
-            onClick = onFinish,
-            enabled = state.canFinish,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
+            Text(stringResource(R.string.workout_weight_unit_label), style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.height(4.dp))
+            WeightUnitSelector(selected = weightUnit, onSelect = onWeightUnitChange)
+            Text(
+                stringResource(R.string.workout_weight_unit_helper),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(Modifier.height(20.dp))
+            AddSetSection(exercises = state.exercises, weightUnit = weightUnit, onAddSet = onAddSet)
+
+            if (state.sets.isNotEmpty()) {
+                Spacer(Modifier.height(20.dp))
+                Text(stringResource(R.string.workout_logged_sets), style = MaterialTheme.typography.titleMedium)
+                state.sets.forEachIndexed { index, set ->
+                    LoggedSetRow(index = index, set = set, weightUnit = weightUnit, onDelete = { onDeleteSet(set.id) })
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+            PrimaryActionButton(
+                text = stringResource(R.string.workout_finish),
+                onClick = onFinish,
+                enabled = state.canFinish,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(24.dp))
+        }
     }
 
     state.completion?.let { completion ->
-        AlertDialog(
-            onDismissRequest = onDismissCompletion,
-            confirmButton = {
-                TextButton(onClick = onDismissCompletion) { Text(stringResource(R.string.quest_dismiss)) }
-            },
-            title = {
-                Text(
-                    if (completion.leveledUp) {
-                        stringResource(R.string.quest_level_up_title)
-                    } else {
-                        stringResource(R.string.workout_complete_title)
-                    },
-                )
-            },
-            text = {
-                val levelLine = if (completion.leveledUp) "  •  Level ${completion.newLevel}" else ""
-                Text("+${completion.xp} XP$levelLine")
-            },
+        RewardCelebration(
+            model = completion.celebration,
+            onContinue = onDismissCompletion,
         )
     }
 }

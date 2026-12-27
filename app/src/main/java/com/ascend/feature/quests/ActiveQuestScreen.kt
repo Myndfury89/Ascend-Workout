@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ascend.R
 import com.ascend.core.designsystem.component.PrimaryActionButton
 import com.ascend.core.designsystem.component.QuickProgressButton
+import com.ascend.core.designsystem.textanim.RewardCelebration
 import com.ascend.core.model.QuestStatus
 
 private val QUICK_ADD_VALUES = listOf(10, 25, 40, 50)
@@ -187,24 +188,9 @@ internal fun ActiveQuestContent(
     }
 
     state.completion?.let { completion ->
-        AlertDialog(
-            onDismissRequest = onDismissCompletion,
-            confirmButton = {
-                TextButton(onClick = onDismissCompletion) { Text(stringResource(R.string.quest_dismiss)) }
-            },
-            title = {
-                Text(
-                    if (completion.leveledUp) {
-                        stringResource(R.string.quest_level_up_title)
-                    } else {
-                        stringResource(R.string.quest_completed_title)
-                    },
-                )
-            },
-            text = {
-                val levelLine = if (completion.leveledUp) "  •  Level ${completion.newLevel}" else ""
-                Text("+${completion.xp} XP$levelLine")
-            },
+        RewardCelebration(
+            model = completion.celebration,
+            onContinue = onDismissCompletion,
         )
     }
 }

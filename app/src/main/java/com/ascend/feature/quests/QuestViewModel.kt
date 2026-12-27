@@ -4,10 +4,15 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.ascend.core.common.LOCAL_USER_ID
+import com.ascend.core.designsystem.textanim.CelebrationAttributeGain
+import com.ascend.core.designsystem.textanim.RewardCelebrationModel
+import com.ascend.core.designsystem.textanim.celebrationSummary
 import com.ascend.core.domain.progression.SetSuggestion
 import com.ascend.core.domain.progression.SetSuggestionEngine
 import com.ascend.core.domain.progression.SetSuggestionInput
 import com.ascend.core.domain.repository.CompleteQuestResult
+import com.ascend.core.domain.repository.PlayerRepository
 import com.ascend.core.domain.repository.QuestRepository
 import com.ascend.core.model.Quest
 import com.ascend.navigation.ActiveQuest
@@ -16,11 +21,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-data class CompletionInfo(val xp: Long, val leveledUp: Boolean, val newLevel: Int)
+data class CompletionInfo(
+    val xp: Long,
+    val leveledUp: Boolean,
+    val newLevel: Int,
+    val celebration: RewardCelebrationModel,
+)
 
 data class ActiveQuestUiState(
     val isLoading: Boolean = true,
@@ -35,6 +46,7 @@ class QuestViewModel
     constructor(
         savedStateHandle: SavedStateHandle,
         private val questRepository: QuestRepository,
+        private val playerRepository: PlayerRepository,
         private val setSuggestionEngine: SetSuggestionEngine,
     ) : ViewModel() {
         private val questId = savedStateHandle.toRoute<ActiveQuest>().questId
@@ -79,8 +91,45 @@ class QuestViewModel
             viewModelScope.launch {
                 val quest = uiState.value.quest ?: return@launch
                 when (val result = questRepository.completeQuest(quest.id)) {
-                    is CompleteQuestResult.Completed ->
-                        completion.value = CompletionInfo(result.xpAwarded, result.leveledUp, result.newLevel)
+                    is CompleteQuestResult.Completed -> {
+                        val progress = playerRepository.observeProgress(LOCAL_USER_ID).first()
+                        val gains =
+                            result.attributeDeltas
+                                .filter { it.value > 0L }
+                                .map { CelebrationAttributeGain(it.key, it.value) }
+                                .sortedBy { it.attribute.ordinal }
+                        val level = progress?.level ?: result.newLevel
+                        val into = progress?.currentLevelXp ?: 0L
+                        val toNext = progress?.xpToNextLevel ?: 0L
+                        val subtitle = quest.title
+                        completion.value =
+                            CompletionInfo(
+                                xp = result.xpAwarded,
+                                leveledUp = result.leveledUp,
+                                newLevel = result.newLevel,
+                                celebration =
+                                    RewardCelebrationModel(
+                                        title = "QUEST COMPLETE",
+                                        subtitle = subtitle,
+                                        xp = result.xpAwarded,
+                                        gains = gains,
+                                        level = level,
+                                        leveledUp = result.leveledUp,
+                                        xpIntoLevel = into,
+                                        xpToNextLevel = toNext,
+                                        spokenSummary =
+                                            celebrationSummary(
+                                                title = "Quest complete",
+                                                subtitle = subtitle,
+                                                xp = result.xpAwarded,
+                                                gains = gains,
+                                                level = level,
+                                                xpIntoLevel = into,
+                                                xpToNextLevel = toNext,
+                                            ),
+                                    ),
+                            )
+                    }
                     else -> Unit
                 }
             }

@@ -13,6 +13,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -20,6 +23,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ascend.core.designsystem.textanim.StoneborneEvent
+import com.ascend.core.designsystem.textanim.StoneborneEventContent
+import com.ascend.core.designsystem.textanim.StoneborneEventOverlay
+import com.ascend.core.designsystem.textanim.classPresetFor
 import com.ascend.core.model.onboarding.OnboardingStep
 
 /**
@@ -51,11 +58,32 @@ fun OnboardingScreen(viewModel: OnboardingViewModel = hiltViewModel()) {
                 onReducedMotionChange = viewModel::setReducedMotion,
                 onBegin = { viewModel.next() },
             )
-        OnboardingStep.COMPLETION ->
-            CenteredMessage(
-                title = "Your Ascension begins",
-                body = "Your profile is ready. Your provisional plan will sharpen as you log real workouts.",
-            )
+        OnboardingStep.COMPLETION -> {
+            val className =
+                state.classDefinitions.firstOrNull { it.id == state.draft.selectedClassId }?.name
+                    ?: state.draft.selectedClassId?.replaceFirstChar { it.uppercase() }
+            var showAssigned by remember(className) { mutableStateOf(className != null) }
+            Box(Modifier.fillMaxSize()) {
+                CenteredMessage(
+                    title = "Your Ascension begins",
+                    body = "Your profile is ready. Your provisional plan will sharpen as you log real workouts.",
+                )
+                if (showAssigned && className != null) {
+                    StoneborneEventOverlay(
+                        content =
+                            StoneborneEventContent(
+                                event = StoneborneEvent.CLASS_ASSIGNED,
+                                title = "CLASS ASSIGNED",
+                                subtitle = "You have been assigned your class.",
+                                detail = className.uppercase(),
+                                spokenSummary = "Class assigned. $className.",
+                            ),
+                        onDismiss = { showAssigned = false },
+                        classPreset = classPresetFor(state.draft.selectedClassId),
+                    )
+                }
+            }
+        }
         else -> StepScaffold(state, viewModel)
     }
 }

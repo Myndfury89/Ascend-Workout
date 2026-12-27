@@ -152,7 +152,8 @@ class OnboardingViewModelTest {
         selectAgeRange(AgeRange.AGE_25_34)
         if (target == OnboardingStep.BASIC_PROFILE) return
         step() // -> Training history
-        updateDraft { it.copy(trainingFrequency = TrainingFrequency.THREE_TO_FOUR_WEEKLY) }
+        // Pick an entry path (UI navigation only); training frequency stays genuinely unanswered.
+        updateDraft { it.copy(entryPath = OnboardingEntryPath.MANUAL) }
         if (target == OnboardingStep.TRAINING_BACKGROUND) return
         step() // -> Personal benchmarks
         if (target == OnboardingStep.ABILITY_SNAPSHOT) return
@@ -453,6 +454,99 @@ class OnboardingViewModelTest {
         assertEquals(1, awakeningRows().size)
         assertEquals(0, tableCount("class_xp_transaction"))
         assertEquals(0, tableCount("class_proficiency_transaction"))
+    }
+
+    @Test
+    fun `each entry path is recorded as navigation only and never as a training frequency`() {
+        OnboardingEntryPath.entries.forEach { path ->
+            val draft = OnboardingDraft(entryPath = path)
+            val assessment = draft.toAssessment(LOCAL_USER_ID, AgeSafetyCategory.ADULT, 0L)
+            assertNull("entry path $path must not populate training frequency", assessment.trainingFrequency)
+        }
+    }
+
+    @Test
+    fun `completing with unanswered fields leaves them unknown, not fabricated defaults`() {
+        val vm = newViewModel()
+        idle()
+        // A minimal real run: only the genuinely required fields plus an entry-path choice.
+        vm.next() // Welcome -> Physical profile
+        idle()
+        vm.updateDraft { it.copy(displayName = "Rin", safetyAcknowledged = true) }
+        vm.selectAgeRange(AgeRange.AGE_25_34)
+        vm.next() // -> Training history
+        idle()
+        vm.updateDraft { it.copy(entryPath = OnboardingEntryPath.START_FRESH) }
+        vm.next() // -> Personal benchmarks
+        idle()
+        vm.next() // -> Origin recorded
+        idle()
+        vm.complete()
+        idle()
+
+        assertTrue(vm.uiState.value.completed)
+        val assessment = runBlocking { onboardingRepo.getAssessment(LOCAL_USER_ID) }!!
+        assertNull("training frequency stays unknown", assessment.trainingFrequency)
+        assertNull("primary goal stays unknown", assessment.primaryGoal)
+        assertNull("environment stays unknown", assessment.environment)
+        assertNull("schedule and duration stay unknown", assessment.availability)
+    }
+
+    @Test
+    fun `genuine answers survive saving and completion while frequency stays unanswered`() {
+        val vm = newViewModel()
+        idle()
+        vm.walkTo(OnboardingStep.COMPLETION, primaryGoal = PrimaryGoal.STRENGTH)
+        idle()
+        vm.updateDraft { it.copy(ability = it.ability.copy(comfortablePushUps = 12)) }
+        vm.complete()
+        idle()
+
+        val assessment = runBlocking { onboardingRepo.getAssessment(LOCAL_USER_ID) }!!
+        assertEquals(PrimaryGoal.STRENGTH, assessment.primaryGoal)
+        assertEquals(12, assessment.abilitySnapshot?.comfortablePushUps)
+        assertNull("an unasked training frequency is never invented", assessment.trainingFrequency)
+    }
+
+    @Test
+    fun `a genuinely answered training frequency is preserved`() {
+        val vm = newViewModel()
+        idle()
+        vm.walkTo(OnboardingStep.COMPLETION)
+        idle()
+        // Simulate a real frequency answer (decoupled from the entry path).
+        vm.updateDraft { it.copy(trainingFrequency = TrainingFrequency.FIVE_PLUS_WEEKLY) }
+        vm.complete()
+        idle()
+
+        val assessment = runBlocking { onboardingRepo.getAssessment(LOCAL_USER_ID) }!!
+        assertEquals(TrainingFrequency.FIVE_PLUS_WEEKLY, assessment.trainingFrequency)
+    }
+
+    @Test
+    fun `resuming preserves real answers and keeps unanswered fields unknown`() {
+        runBlocking {
+            onboardingRepo.saveState(
+                LOCAL_USER_ID,
+                OnboardingState(currentStep = OnboardingStep.TRAINING_BACKGROUND, startedAt = 1L),
+            )
+            onboardingRepo.saveAssessment(
+                com.ascend.core.model.onboarding.InitialAssessment(
+                    userId = LOCAL_USER_ID,
+                    primaryGoal = PrimaryGoal.ENDURANCE,
+                    ageSafetyCategory = AgeSafetyCategory.ADULT,
+                    // trainingFrequency, environment, and availability intentionally left unanswered.
+                ),
+            )
+        }
+        val vm = newViewModel()
+        idle()
+        val draft = vm.uiState.value.draft
+        assertEquals(PrimaryGoal.ENDURANCE, draft.primaryGoal)
+        assertNull("unanswered frequency stays null on resume", draft.trainingFrequency)
+        assertNull("unanswered environment stays null on resume", draft.environment)
+        assertNull("unanswered schedule stays null on resume", draft.trainingDays)
+        assertNull("unanswered duration stays null on resume", draft.sessionDuration)
     }
 
     private fun insertDefinition(definition: ClassDefinition) {

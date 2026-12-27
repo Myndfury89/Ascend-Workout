@@ -2,8 +2,10 @@ package com.ascend.feature.onboarding
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -88,6 +90,32 @@ class OnboardingRenderTest {
             }
         }
         compose.onNodeWithText("Equipment & environment").assertIsDisplayed()
+    }
+
+    @Test
+    fun `training history omits import and honestly directs to manual when import is unavailable`() {
+        compose.setContent {
+            AscendTheme {
+                TrainingHistoryStep(draft = OnboardingDraft(), importAvailable = false, onDraft = {})
+            }
+        }
+        // The two honest, available paths are offered...
+        compose.onNodeWithText("Enter my current abilities").assertIsDisplayed()
+        compose.onNodeWithText("I'm just starting").assertIsDisplayed()
+        // ...but import is not presented as a working action, and the user is directed to manual entry.
+        compose.onAllNodesWithText("Import my training history").assertCountEquals(0)
+        compose.onNodeWithText("import isn't available", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `training history offers import only when it is available`() {
+        compose.setContent {
+            AscendTheme {
+                TrainingHistoryStep(draft = OnboardingDraft(), importAvailable = true, onDraft = {})
+            }
+        }
+        compose.onNodeWithText("Import my training history").assertIsDisplayed()
+        compose.onAllNodesWithText("import isn't available", substring = true).assertCountEquals(0)
     }
 
     @Test

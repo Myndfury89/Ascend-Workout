@@ -86,28 +86,7 @@ fun BasicProfileStep(
         textColor = OnboardingPalette.textMuted,
     )
     Spacer(Modifier.height(16.dp))
-    FieldBlock("Display name") {
-        var name by remember { mutableStateOf(draft.displayName) }
-        OutlinedTextField(
-            value = name,
-            onValueChange = {
-                name = it
-                onDraft { d -> d.copy(displayName = it) }
-            },
-            label = { Text("What should we call you?") },
-            singleLine = true,
-            colors =
-                OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = OnboardingPalette.textPrimary,
-                    unfocusedTextColor = OnboardingPalette.textPrimary,
-                    focusedBorderColor = OnboardingPalette.accent,
-                    unfocusedBorderColor = OnboardingPalette.cardBorder,
-                    focusedLabelColor = OnboardingPalette.accent,
-                    unfocusedLabelColor = OnboardingPalette.textMuted,
-                ),
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    DisplayNameField(draft, onDraft)
     FieldBlock("Age range") {
         OnboardingHint("We store only a general age band — never your birthday.")
         SingleChoice(AgeRange.entries.toList(), draft.ageRange, ::ageLabel) { onAge(it) }
@@ -156,6 +135,35 @@ private fun ageLabel(range: AgeRange): String =
         AgeRange.AGE_50_PLUS -> "50+"
         AgeRange.PREFER_NOT_TO_SAY -> "Prefer not to say"
     }
+
+@Composable
+private fun DisplayNameField(
+    draft: OnboardingDraft,
+    onDraft: ((OnboardingDraft) -> OnboardingDraft) -> Unit,
+) {
+    FieldBlock("Display name") {
+        var name by remember { mutableStateOf(draft.displayName) }
+        OutlinedTextField(
+            value = name,
+            onValueChange = {
+                name = it
+                onDraft { d -> d.copy(displayName = it) }
+            },
+            label = { Text("What should we call you?") },
+            singleLine = true,
+            colors =
+                OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = OnboardingPalette.textPrimary,
+                    unfocusedTextColor = OnboardingPalette.textPrimary,
+                    focusedBorderColor = OnboardingPalette.accent,
+                    unfocusedBorderColor = OnboardingPalette.cardBorder,
+                    focusedLabelColor = OnboardingPalette.accent,
+                    unfocusedLabelColor = OnboardingPalette.textMuted,
+                ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
 
 @Composable
 fun GoalsStep(

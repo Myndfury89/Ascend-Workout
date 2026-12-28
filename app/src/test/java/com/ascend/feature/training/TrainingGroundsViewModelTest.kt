@@ -1,8 +1,29 @@
 package com.ascend.feature.training
 
+import androidx.lifecycle.viewModelScope
+import com.ascend.core.domain.repository.ExerciseFavoriteRepository
+import com.ascend.core.domain.repository.PlayerRepository
+import com.ascend.core.domain.repository.WorkoutRepository
+import com.ascend.core.domain.usecase.SeedExerciseCatalogUseCase
 import com.ascend.core.model.AttributeType
 import com.ascend.core.model.Exercise
 import com.ascend.core.model.ObjectiveType
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,6 +59,41 @@ class TrainingGroundsViewModelTest {
             exercise("ex-shadowbox", "Shadowboxing", "Combat"),
             exercise("ex-bench", "Bench Press", "Weights", AttributeType.STRENGTH),
         )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `a first install waits for seeding and keeps the latest search`() =
+        runTest {
+            val dispatcher = UnconfinedTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            val exercises = MutableStateFlow(emptyList<Exercise>())
+            val ready = CompletableDeferred<Unit>()
+            val workouts = mockk<WorkoutRepository>()
+            val favorites = mockk<ExerciseFavoriteRepository>()
+            val player = mockk<PlayerRepository>()
+            val seed = mockk<SeedExerciseCatalogUseCase>()
+            every { workouts.observeExercises() } returns exercises
+            every { favorites.observeFavoriteIds() } returns flowOf(emptySet())
+            coEvery { player.ensureLocalPlayer() } returns "test"
+            coEvery { seed() } coAnswers {
+                ready.await()
+                exercises.value = catalog
+            }
+            val vm = TrainingGroundsViewModel(workouts, favorites, player, seed)
+            try {
+                val states = mutableListOf<TrainingGroundsUiState>()
+                backgroundScope.launch(dispatcher) { vm.uiState.take(2).toList(states) }
+                vm.onQueryChange("boxing")
+                assertTrue(vm.uiState.value.loading)
+                ready.complete(Unit)
+                assertEquals(listOf(true, false), states.map { it.loading })
+                assertEquals("boxing", states.last().query)
+                assertFalse(states.last().isEmpty)
+            } finally {
+                vm.viewModelScope.cancel()
+                Dispatchers.resetMain()
+            }
+        }
 
     @Test
     fun `all tab groups the whole catalog by category, sorted`() {

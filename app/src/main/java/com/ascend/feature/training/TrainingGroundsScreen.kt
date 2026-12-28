@@ -46,6 +46,7 @@ private const val TAB_ALL = "All exercises"
 private const val TAB_FAVORITES = "Favorites"
 private const val FAVORITES_HEADER = "Favorite training"
 private const val BACK_LABEL = "‹ Back"
+private const val LOADING = "Loading exercises…"
 private const val EMPTY_SEARCH = "No exercises match your search."
 private const val EMPTY_FAVORITES = "No favorites yet. Tap the star on any exercise to add it here."
 
@@ -111,7 +112,9 @@ fun TrainingGroundsContent(
         }
         Spacer(Modifier.height(8.dp))
 
-        if (state.isEmpty) {
+        if (state.loading) {
+            Text(LOADING, style = MaterialTheme.typography.bodyMedium)
+        } else if (state.isEmpty) {
             EmptyMessage(state)
         } else {
             LazyColumn(Modifier.fillMaxSize()) {

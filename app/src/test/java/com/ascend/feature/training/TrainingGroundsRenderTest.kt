@@ -76,6 +76,14 @@ class TrainingGroundsRenderTest {
     }
 
     @Test
+    fun `opening the catalog shows loading instead of a false search result`() {
+        compose.setContent { AscendTheme(darkTheme = true) { TrainingGroundsContent(TrainingGroundsUiState()) } }
+
+        compose.onNodeWithText("Loading exercises…").assertIsDisplayed()
+        compose.onNodeWithText("No exercises match your search.").assertDoesNotExist()
+    }
+
+    @Test
     fun `an empty search result shows a clear message`() {
         val empty = trainingGroundsUiState(emptyList(), emptySet(), query = "zzz", tab = TrainingGroundsTab.ALL)
         compose.setContent { AscendTheme(darkTheme = true) { TrainingGroundsContent(empty) } }

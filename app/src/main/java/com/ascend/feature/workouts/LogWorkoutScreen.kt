@@ -1,7 +1,6 @@
 package com.ascend.feature.workouts
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -17,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ascend.R
@@ -47,10 +47,9 @@ import com.ascend.core.common.WeightUnits
 import com.ascend.core.designsystem.component.PrimaryActionButton
 import com.ascend.core.designsystem.component.QuickProgressButton
 import com.ascend.core.designsystem.component.WeightUnitSelector
-import com.ascend.core.designsystem.textanim.RequiemDisplayTitle
-import com.ascend.core.designsystem.textanim.RewardCelebration
 import com.ascend.core.model.Difficulty
 import com.ascend.core.model.Exercise
+import com.ascend.core.model.ObjectiveType
 import com.ascend.core.model.WorkoutSet
 
 @Composable
@@ -86,7 +85,7 @@ internal fun LogWorkoutContent(
     onBack: () -> Unit,
     onTitleChange: (String) -> Unit,
     onDifficultyChange: (Difficulty) -> Unit,
-    onAddSet: (Exercise, Int, Double?) -> Unit,
+    onAddSet: (Exercise, Int, Double?, Long?) -> Unit,
     onDeleteSet: (String) -> Unit,
     onFinish: () -> Unit,
     onDismissCompletion: () -> Unit,
@@ -94,88 +93,97 @@ internal fun LogWorkoutContent(
     weightUnit: WeightUnit = WeightUnit.KILOGRAMS,
     onWeightUnitChange: (WeightUnit) -> Unit = {},
 ) {
-    Box(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
-                }
-                RequiemDisplayTitle(
-                    text = stringResource(R.string.workout_log_action),
-                    maxFontSize = 26.sp,
-                    modifier = Modifier.weight(1f),
+    Column(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+            }
+            Text(stringResource(R.string.workout_log_action), style = MaterialTheme.typography.headlineMedium)
+        }
+
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = state.title,
+            onValueChange = onTitleChange,
+            label = { Text(stringResource(R.string.workout_title_label)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Spacer(Modifier.height(12.dp))
+        Text(stringResource(R.string.workout_difficulty_label), style = MaterialTheme.typography.labelLarge)
+        Spacer(Modifier.height(4.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Difficulty.entries.forEach { level ->
+                FilterChip(
+                    selected = state.difficulty == level,
+                    onClick = { onDifficultyChange(level) },
+                    label = { Text(level.displayName) },
                 )
             }
-
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = state.title,
-                onValueChange = onTitleChange,
-                label = { Text(stringResource(R.string.workout_title_label)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.workout_difficulty_label), style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.height(4.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Difficulty.entries.forEach { level ->
-                    FilterChip(
-                        selected = state.difficulty == level,
-                        onClick = { onDifficultyChange(level) },
-                        label = { Text(level.displayName) },
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
-            Text(stringResource(R.string.workout_weight_unit_label), style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.height(4.dp))
-            WeightUnitSelector(selected = weightUnit, onSelect = onWeightUnitChange)
-            Text(
-                stringResource(R.string.workout_weight_unit_helper),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Spacer(Modifier.height(20.dp))
-            AddSetSection(
-                exercises = state.exercises,
-                preselectedExerciseId = state.preselectedExerciseId,
-                weightUnit = weightUnit,
-                onAddSet = onAddSet,
-            )
-
-            if (state.sets.isNotEmpty()) {
-                Spacer(Modifier.height(20.dp))
-                Text(stringResource(R.string.workout_logged_sets), style = MaterialTheme.typography.titleMedium)
-                state.sets.forEachIndexed { index, set ->
-                    LoggedSetRow(index = index, set = set, weightUnit = weightUnit, onDelete = { onDeleteSet(set.id) })
-                }
-            }
-
-            Spacer(Modifier.height(24.dp))
-            PrimaryActionButton(
-                text = stringResource(R.string.workout_finish),
-                onClick = onFinish,
-                enabled = state.canFinish,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(24.dp))
         }
+
+        Spacer(Modifier.height(16.dp))
+        Text(stringResource(R.string.workout_weight_unit_label), style = MaterialTheme.typography.labelLarge)
+        Spacer(Modifier.height(4.dp))
+        WeightUnitSelector(selected = weightUnit, onSelect = onWeightUnitChange)
+        Text(
+            stringResource(R.string.workout_weight_unit_helper),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Spacer(Modifier.height(20.dp))
+        AddSetSection(
+            exercises = state.exercises,
+            preselectedExerciseId = state.preselectedExerciseId,
+            weightUnit = weightUnit,
+            onAddSet = onAddSet,
+        )
+
+        if (state.sets.isNotEmpty()) {
+            Spacer(Modifier.height(20.dp))
+            Text(stringResource(R.string.workout_logged_sets), style = MaterialTheme.typography.titleMedium)
+            state.sets.forEachIndexed { index, set ->
+                LoggedSetRow(index = index, set = set, weightUnit = weightUnit, onDelete = { onDeleteSet(set.id) })
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+        PrimaryActionButton(
+            text = stringResource(R.string.workout_finish),
+            onClick = onFinish,
+            enabled = state.canFinish,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(24.dp))
     }
 
     state.completion?.let { completion ->
-        RewardCelebration(
-            model = completion.celebration,
-            onContinue = onDismissCompletion,
+        AlertDialog(
+            onDismissRequest = onDismissCompletion,
+            confirmButton = {
+                TextButton(onClick = onDismissCompletion) { Text(stringResource(R.string.quest_dismiss)) }
+            },
+            title = {
+                Text(
+                    if (completion.leveledUp) {
+                        stringResource(R.string.quest_level_up_title)
+                    } else {
+                        stringResource(R.string.workout_complete_title)
+                    },
+                )
+            },
+            text = {
+                val levelLine = if (completion.leveledUp) "  •  Level ${completion.newLevel}" else ""
+                Text("+${completion.xp} XP$levelLine")
+            },
         )
     }
 }
@@ -189,17 +197,24 @@ private fun AddSetSection(
     exercises: List<Exercise>,
     preselectedExerciseId: String?,
     weightUnit: WeightUnit,
-    onAddSet: (Exercise, Int, Double?) -> Unit,
+    onAddSet: (Exercise, Int, Double?, Long?) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var selected by
+    // The route exercise (else the catalog default) seeds both the confirmed pick and the field text.
+    // Both are keyed on the catalog and route only, so an unrelated recomposition never discards an
+    // in-progress edit or silently rebuilds the selection.
+    val preselected =
         remember(exercises, preselectedExerciseId) {
-            mutableStateOf(resolvePreselectedExercise(exercises, preselectedExerciseId))
+            resolvePreselectedExercise(exercises, preselectedExerciseId)
         }
-    // The picker field doubles as a search box: typing filters by name or category.
-    var search by remember(selected?.id) { mutableStateOf(selected?.name.orEmpty()) }
+    // The picker field doubles as a search box: typing filters by name or category. `selected` is the
+    // exercise a set is actually logged against; it is only ever set by an explicit pick (or the
+    // initial preselection) and is cleared the moment the field is edited.
+    var selected by remember(exercises, preselectedExerciseId) { mutableStateOf(preselected) }
+    var search by remember(exercises, preselectedExerciseId) { mutableStateOf(preselected?.name.orEmpty()) }
     var valueText by remember { mutableStateOf("") }
     var weightText by remember { mutableStateOf("") }
+    var timeText by remember(selected?.id) { mutableStateOf("") }
 
     Text(stringResource(R.string.workout_add_set), style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(8.dp))
@@ -210,6 +225,12 @@ private fun AddSetSection(
         OutlinedTextField(
             value = search,
             onValueChange = {
+                // Editing the field invalidates the prior pick immediately — even if the same name is
+                // typed back or the query is cleared, the text no longer stands for a chosen exercise.
+                // A fresh explicit pick from the menu is required before a set can be added, and any
+                // weight typed for the previous exercise is dropped so it cannot be logged unseen.
+                if (selected != null) weightText = ""
+                selected = null
                 search = it
                 expanded = true
             },
@@ -223,6 +244,10 @@ private fun AddSetSection(
                 DropdownMenuItem(
                     text = { Text("${exercise.name}  ·  ${exercise.category}") },
                     onClick = {
+                        // An explicit (re)pick. Reselecting the same exercise is honoured; dropping
+                        // weight when the exercise actually changes keeps a prior exercise's weight
+                        // from carrying over to a different one.
+                        if (selected?.id != exercise.id) weightText = ""
                         selected = exercise
                         search = exercise.name
                         expanded = false
@@ -234,6 +259,8 @@ private fun AddSetSection(
 
     val exercise = selected
     val weighted = exercise?.isWeighted == true
+    val isDistance = exercise?.measurementType == ObjectiveType.DISTANCE
+    val timeInput = TimeInputParser.parse(timeText)
     Spacer(Modifier.height(8.dp))
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
@@ -254,22 +281,49 @@ private fun AddSetSection(
                 modifier = Modifier.width(120.dp),
             )
         }
+        // Optional pace time, only for DISTANCE exercises (Running / Rowing). Blank = distance-only.
+        if (isDistance) {
+            OutlinedTextField(
+                value = timeText,
+                onValueChange = { timeText = it },
+                label = { Text(stringResource(R.string.workout_time_label)) },
+                isError = timeInput is TimeInput.Invalid,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                modifier = Modifier.width(120.dp),
+            )
+        }
+    }
+    if (isDistance) {
+        Text(
+            stringResource(R.string.workout_time_helper),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 
     Spacer(Modifier.height(8.dp))
     val parsedValue = valueText.toIntOrNull()
     QuickProgressButton(
         label = stringResource(R.string.workout_add_set),
-        enabled = exercise != null && parsedValue != null && parsedValue > 0,
+        enabled = canLogSet(exercise, parsedValue, timeInput),
         onClick = {
             val ex = exercise ?: return@QuickProgressButton
             val v = parsedValue ?: return@QuickProgressButton
-            onAddSet(ex, v, weightText.toDoubleOrNull())
+            val duration = if (isDistance) (timeInput as? TimeInput.Seconds)?.value else null
+            onAddSet(ex, v, if (weighted) weightText.toDoubleOrNull() else null, duration)
             valueText = ""
             weightText = ""
+            timeText = ""
         },
     )
 }
+
+private fun canLogSet(
+    exercise: Exercise?,
+    value: Int?,
+    time: TimeInput,
+): Boolean = exercise != null && value != null && value > 0 && time !is TimeInput.Invalid
 
 /** The exercise to preselect: the one matching [exerciseId], else the first in the catalog. */
 internal fun resolvePreselectedExercise(
@@ -303,8 +357,15 @@ private fun LoggedSetRow(
     ) {
         // Weight is stored canonically in kg; render it in the selected display unit.
         val weightSuffix = set.weight?.let { " @ ${WeightUnits.format(it, weightUnit)}" }.orEmpty()
+        // Distance sets may carry an optional pace time (K10); surface it so the player
+        // can see that pace was captured.
+        val timeSuffix =
+            set.durationSeconds
+                ?.takeIf { set.distance != null && it > 0L }
+                ?.let { " in ${TimeInputParser.format(it)}" }
+                .orEmpty()
         Text(
-            "Set ${index + 1}: ${set.exerciseName} — ${set.volume.toInt()} ${set.unit}$weightSuffix",
+            "Set ${index + 1}: ${set.exerciseName} — ${set.volume.toInt()} ${set.unit}$timeSuffix$weightSuffix",
             style = MaterialTheme.typography.bodyLarge,
         )
         IconButton(onClick = onDelete) {

@@ -39,7 +39,7 @@ class WeightUnitRenderTest {
             AscendTheme(darkTheme = true) {
                 LogWorkoutContent(
                     state = state, onBack = {}, onTitleChange = {}, onDifficultyChange = {},
-                    onAddSet = { _, _, _ -> }, onDeleteSet = {}, onFinish = {}, onDismissCompletion = {},
+                    onAddSet = { _, _, _, _ -> }, onDeleteSet = {}, onFinish = {}, onDismissCompletion = {},
                     weightUnit = WeightUnit.POUNDS,
                 )
             }

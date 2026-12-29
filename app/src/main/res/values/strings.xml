@@ -8,6 +8,9 @@
     <string name="dest_calendar">Calendar</string>
     <string name="dest_progress">Progress</string>
 
+    <!-- On-device storage notice (shown in onboarding review and on Status) -->
+    <string name="device_storage_notice">Workouts and progress are stored on this device. Uninstalling Ascend or clearing app data deletes them. Ascend cannot recover them if you lose this device.</string>
+
     <!-- Placeholder screen copy (Phase 1 static screens) -->
     <string name="status_placeholder">Your ascension begins here.</string>
     <string name="quests_placeholder">Daily quests will appear here.</string>
@@ -43,6 +46,8 @@
     <string name="workout_exercise_label">Exercise</string>
     <string name="workout_pick_exercise">Pick an exercise</string>
     <string name="workout_value_label">Amount</string>
+    <string name="workout_time_label">Time (mm:ss)</string>
+    <string name="workout_time_helper">Optional. Used for pace.</string>
     <string name="workout_weight_label">Weight</string>
     <string name="workout_weight_unit_label">Weight unit</string>
     <string name="workout_weight_unit_helper">Changes how weights are displayed. Your stored workout data will not be altered.</string>

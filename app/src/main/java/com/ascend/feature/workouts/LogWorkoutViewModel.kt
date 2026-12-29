@@ -130,12 +130,21 @@ class LogWorkoutViewModel
             exercise: Exercise,
             value: Int,
             weight: Double?,
+            durationSeconds: Long? = null,
         ) = viewModelScope.launch {
             if (value <= 0) return@launch
             val uid = userId.filterNotNull().first()
             val id = ensureWorkout(uid)
             // The screen provides the weight in the display unit; store it canonically in kg.
             val canonicalWeight = weight?.let { WeightUnits.toCanonicalKg(it, weightUnit.value) }
+            // DISTANCE sets may carry an optional pace time (K10); DURATION still maps the main
+            // value to seconds. volume stays the distance, so XP and attribute math are unchanged.
+            val storedDuration =
+                when (exercise.measurementType) {
+                    ObjectiveType.DURATION -> value.toLong()
+                    ObjectiveType.DISTANCE -> durationSeconds
+                    else -> null
+                }
             workoutRepository.addSet(
                 id,
                 NewSetSpec(
@@ -144,7 +153,7 @@ class LogWorkoutViewModel
                     unit = exercise.defaultUnit,
                     reps = if (exercise.measurementType.isRepBased()) value else null,
                     weight = canonicalWeight,
-                    durationSeconds = if (exercise.measurementType == ObjectiveType.DURATION) value.toLong() else null,
+                    durationSeconds = storedDuration,
                     distance = if (exercise.measurementType == ObjectiveType.DISTANCE) value.toDouble() else null,
                 ),
             )

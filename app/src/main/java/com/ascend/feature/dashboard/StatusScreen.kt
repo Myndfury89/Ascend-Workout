@@ -41,6 +41,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ascend.core.common.CommunityAccess
 import com.ascend.core.common.CommunityFeatures
+import com.ascend.core.designsystem.component.DeviceStorageNotice
 import com.ascend.core.designsystem.motion.MotionSpec
 import com.ascend.core.designsystem.sigil.SigilState
 import com.ascend.core.designsystem.sigil.StatusClassVariant
@@ -78,9 +79,11 @@ private const val ATTRIBUTE_COUNT = 5
  * ProgressionEventQueue drained on real quest/workout completions, exactly once. Reduced motion
  * collapses every tween and stops all ambient animation.
  */
+@Suppress("FunctionNaming", "LongMethod")
 @Composable
 fun StatusScreen(
     onViewBuild: () -> Unit = {},
+    onYourAscended: () -> Unit = {},
     onAccount: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: StatusMotionViewModel = hiltViewModel(),
@@ -167,7 +170,16 @@ fun StatusScreen(
             StatusUtilityActions(
                 communityEnabled = CommunityFeatures.isEnabled,
                 onViewBuild = onViewBuild,
+                onYourAscended = onYourAscended,
                 onAccount = onAccount,
+            )
+            Spacer(Modifier.height(20.dp))
+            // Persistent on-device storage notice below the core Status content, so existing users
+            // (who never see onboarding again) can still discover where their data lives.
+            DeviceStorageNotice(
+                containerColor = Color(0xFF10151F).copy(alpha = 0.85f),
+                borderColor = StatusPalette.label,
+                textColor = StatusPalette.infoLine,
             )
             Spacer(Modifier.height(28.dp))
         }
@@ -368,8 +380,9 @@ private fun StatusControls(
 
 /**
  * Status chrome actions below the framed panel. "View your build" is part of the core loop.
- * "Account" is the only in-app path into Community (sign-in, friends, share settings) and is
- * omitted when [communityEnabled] is false.
+ * "Your Ascended" opens the production Ascended surface (figure + class sheet) in release, with no
+ * debug launcher. "Account" is the only in-app path into Community (sign-in, friends, share settings)
+ * and is omitted when [communityEnabled] is false.
  */
 @Suppress("FunctionNaming")
 @Composable
@@ -378,10 +391,15 @@ internal fun StatusUtilityActions(
     onViewBuild: () -> Unit,
     onAccount: () -> Unit,
     modifier: Modifier = Modifier,
+    onYourAscended: () -> Unit = {},
 ) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         OutlinedButton(onClick = onViewBuild, modifier = Modifier.fillMaxWidth()) {
             Text("View your build")
+        }
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(onClick = onYourAscended, modifier = Modifier.fillMaxWidth()) {
+            Text("Your Ascended")
         }
         if (CommunityAccess.accountEntryVisible(communityEnabled)) {
             Spacer(Modifier.height(10.dp))

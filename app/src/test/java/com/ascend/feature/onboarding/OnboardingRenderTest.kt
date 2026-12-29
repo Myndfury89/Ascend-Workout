@@ -1,6 +1,10 @@
 package com.ascend.feature.onboarding
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -9,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import com.ascend.core.designsystem.theme.AscendTheme
 import com.ascend.core.model.onboarding.PrimaryGoal
@@ -124,5 +129,18 @@ class OnboardingRenderTest {
             AscendTheme { CenteredMessage("Your Ascension Begins", "Begin your assessment.") { OnboardingHint("Reduced motion") } }
         }
         compose.onNodeWithText("Your Ascension Begins").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the profile shows the storage warning before entering a name`() {
+        compose.setContent {
+            AscendTheme {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    BasicProfileStep(draft = OnboardingDraft(), onDraft = {}, onAge = {})
+                }
+            }
+        }
+        compose.onNodeWithText("stored on this device", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Ascend cannot recover them if you lose this device", substring = true).assertExists()
     }
 }

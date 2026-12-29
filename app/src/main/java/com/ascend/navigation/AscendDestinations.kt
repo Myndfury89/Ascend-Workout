@@ -44,6 +44,11 @@ data class LogWorkout(val exerciseId: String? = null)
 @Serializable
 data object BuildAnalysis
 
+// The production "Your Ascended" surface (figure + class sheet), pushed from the Status tab. Not a
+// bottom-bar tab; the five primary destinations are unchanged.
+@Serializable
+data object YourAscended
+
 // Account: Community identity + sign-in (AuthScreen). Community-only; not required for the core loop.
 // Registered only when BuildConfig.COMMUNITY_ENABLED is true (off for the beta).
 @Serializable

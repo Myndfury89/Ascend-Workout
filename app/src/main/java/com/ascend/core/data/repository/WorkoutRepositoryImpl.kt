@@ -171,6 +171,15 @@ class WorkoutRepositoryImpl
                 val row = workoutDao.getWorkout(set.workoutId)
                 if (row?.status != WorkoutStatus.IN_PROGRESS.name) return@withTransaction false
                 workoutDao.deleteSet(setId)
+                // A resumed draft excludes time away. Deleting sets can shorten that clock,
+                // but recalculating the whole span could count the break as training time.
+                row.durationSeconds?.let { active ->
+                    val times = workoutDao.getSets(row.id).map { it.completedAt }
+                    val retained = minOf(active, spanSeconds(times))
+                    if (retained != active) {
+                        workoutDao.upsertWorkout(row.copy(durationSeconds = retained, updatedAt = now()))
+                    }
+                }
                 true
             }
 
@@ -291,9 +300,10 @@ class WorkoutRepositoryImpl
         }
 
         /** Span from the first to the last logged set; 0 when a single instant. */
-        private fun derivedDurationSeconds(workout: Workout): Long {
-            if (workout.sets.size < 2) return 0
-            val times = workout.sets.map { it.completedAt }
+        private fun derivedDurationSeconds(workout: Workout): Long = spanSeconds(workout.sets.map { it.completedAt })
+
+        private fun spanSeconds(times: List<Long>): Long {
+            if (times.size < 2) return 0
             return ((times.max() - times.min()) / 1000).coerceAtLeast(0)
         }
 

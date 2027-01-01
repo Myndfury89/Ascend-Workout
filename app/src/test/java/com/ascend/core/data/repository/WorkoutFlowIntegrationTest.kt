@@ -151,6 +151,28 @@ class WorkoutFlowIntegrationTest {
         }
 
     @Test
+    fun `deleting down to one set after resume removes the previous time bonus`() =
+        runTest {
+            val spec = NewWorkoutSpec(userId = LOCAL_USER_ID, title = "Interrupted")
+            val set = NewSetSpec(exerciseId = "ex-pushup", volume = 10.0, unit = "reps", reps = 10)
+            val id = requireNotNull(workouts.saveDraft(null, spec, set))
+            val dao = db.workoutDao()
+            val first = dao.getSets(id).single()
+            dao.upsertSet(first.copy(completedAt = first.completedAt - 300_000L))
+            workouts.saveDraft(id, spec, set)
+            workouts.saveDraft(id, spec, set, resumed = true)
+            assertTrue(requireNotNull(workouts.getWorkout(id)?.durationSeconds) >= 300L)
+
+            val logged = dao.getSets(id)
+            assertTrue(workouts.deleteSet(logged.last().id))
+            assertTrue(workouts.deleteSet(logged.first().id))
+            val result = workouts.completeWorkout(id) as CompleteWorkoutResult.Completed
+            assertEquals(0L, workouts.getWorkout(id)!!.durationSeconds)
+            assertEquals(CompleteWorkoutResult.AlreadyCompleted, workouts.completeWorkout(id))
+            assertEquals(result.xpAwarded, progression.getProgress(LOCAL_USER_ID)!!.lifetimeXp)
+        }
+
+    @Test
     fun `resuming a saved workout keeps one identity and one award`() =
         runTest {
             val spec = NewWorkoutSpec(userId = LOCAL_USER_ID, title = "Recovery")

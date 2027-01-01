@@ -17,6 +17,12 @@ interface WorkoutDao {
     @Upsert
     suspend fun upsertSet(entity: WorkoutSetEntity)
 
+    @Query("DELETE FROM workout WHERE id = :workoutId AND userId = :userId AND status = 'IN_PROGRESS'")
+    suspend fun discardDraft(
+        workoutId: String,
+        userId: String,
+    ): Int
+
     @Query("SELECT * FROM workout WHERE id = :workoutId")
     suspend fun getWorkout(workoutId: String): WorkoutEntity?
 

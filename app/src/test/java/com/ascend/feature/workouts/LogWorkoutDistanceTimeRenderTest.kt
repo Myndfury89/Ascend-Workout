@@ -6,7 +6,9 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import com.ascend.core.common.WeightUnit
 import com.ascend.core.designsystem.theme.AscendTheme
@@ -54,9 +56,10 @@ class LogWorkoutDistanceTimeRenderTest {
     private fun setContent(
         exercises: List<Exercise>,
         sets: List<WorkoutSet> = emptyList(),
+        preselectedId: String? = null,
         onAddSet: (Exercise, Int, Double?, Long?) -> Unit = { _, _, _, _ -> },
     ) {
-        val state = LogWorkoutUiState(exercises = exercises, sets = sets)
+        val state = LogWorkoutUiState(exercises = exercises, sets = sets, preselectedExerciseId = preselectedId)
         compose.setContent {
             AscendTheme(darkTheme = true) {
                 LogWorkoutContent(
@@ -78,6 +81,24 @@ class LogWorkoutDistanceTimeRenderTest {
     fun `repetition exercises omit optional time`() {
         setContent(exercises = listOf(pushUps))
         compose.onNodeWithText("Time (mm:ss)").assertDoesNotExist()
+    }
+
+    @Test
+    fun `changing the library pick drops the previous time and requires an explicit choice`() {
+        val captured = captures()
+        val cycling = running.copy(id = "ex-cycle", name = "Cycling", category = "Bike")
+        setContent(exercises = listOf(cycling, running), preselectedId = running.id) { ex, v, w, d ->
+            captured += listOf(ex.id, v, w, d)
+        }
+        compose.onNodeWithText("metres").performTextInput("5000")
+        compose.onNodeWithText("Time (mm:ss)").performTextInput("25:00")
+        compose.onNodeWithText("Exercise").performTextClearance()
+        compose.onNodeWithText("Exercise").performTextInput("Cycling")
+        compose.onNode(hasText("Add set") and hasClickAction()).assertIsNotEnabled()
+        compose.onNodeWithText("Bike", substring = true).performClick()
+        compose.onNodeWithText("25:00").assertDoesNotExist()
+        compose.onNode(hasText("Add set") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf(listOf("ex-cycle", 5000, null, null)), captured)
     }
 
     @Test

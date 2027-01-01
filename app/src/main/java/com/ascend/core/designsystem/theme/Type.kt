@@ -6,7 +6,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// System font family keeps the app original (no bundled third-party typefaces).
+// Body and UI styles stay on the system font. Display titles may use the bundled
+// Requiem face (see RequiemFontFamily); that file is embedded unmodified.
 // Weights and tracking are tuned for a cinematic, high-contrast feel.
 internal val AscendTypography =
     Typography(

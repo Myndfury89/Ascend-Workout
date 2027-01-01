@@ -125,17 +125,13 @@ fun InitialAssessmentEntity.toDomain(heightCm: Double?): InitialAssessment {
             typicalWorkoutDuration = abilityTypicalDuration?.let { SessionDuration.valueOf(it) },
         )
     val availability =
-        if (availabilityTrainingDays == null && availabilitySessionDuration == null) {
-            null
-        } else {
-            Availability(
-                trainingDays = availabilityTrainingDays?.let { TrainingDaysPerWeek.valueOf(it) } ?: TrainingDaysPerWeek.FLEXIBLE,
-                sessionDuration = availabilitySessionDuration?.let { SessionDuration.valueOf(it) } ?: SessionDuration.MIN_20_30,
-                preferredDays = availabilityPreferredDays.parseEnums { Weekday.valueOf(it) }.toSet(),
-                preferredTimeWindows = availabilityTimeWindows.parseEnums { TimeWindow.valueOf(it) }.toSet(),
-                restDayPreferences = availabilityRestDays.parseEnums { Weekday.valueOf(it) }.toSet(),
-            )
-        }
+        Availability(
+            trainingDays = availabilityTrainingDays?.let { TrainingDaysPerWeek.valueOf(it) },
+            sessionDuration = availabilitySessionDuration?.let { SessionDuration.valueOf(it) },
+            preferredDays = availabilityPreferredDays.parseEnums { Weekday.valueOf(it) }.toSet(),
+            preferredTimeWindows = availabilityTimeWindows.parseEnums { TimeWindow.valueOf(it) }.toSet(),
+            restDayPreferences = availabilityRestDays.parseEnums { Weekday.valueOf(it) }.toSet(),
+        ).takeUnless { it.isEmpty }
     return InitialAssessment(
         userId = userId,
         primaryGoal = primaryGoal?.let { PrimaryGoal.valueOf(it) },

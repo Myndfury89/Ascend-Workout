@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -17,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -299,9 +301,18 @@ fun PhysiologyLimitationsStep(
         Spacer(Modifier.height(12.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.semantics { contentDescription = "I understand the safety note" },
+            // One labelled switch: the whole row toggles, and screen readers hear what is being accepted.
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .toggleable(
+                        value = draft.safetyAcknowledged,
+                        role = Role.Switch,
+                        onValueChange = { onDraft { d -> d.copy(safetyAcknowledged = it) } },
+                    )
+                    .semantics { contentDescription = "I understand the safety note" },
         ) {
-            Switch(checked = draft.safetyAcknowledged, onCheckedChange = { onDraft { d -> d.copy(safetyAcknowledged = it) } })
+            Switch(checked = draft.safetyAcknowledged, onCheckedChange = null)
             Spacer(Modifier.height(0.dp))
             Text("  I understand", color = OnboardingPalette.textPrimary, fontSize = 14.sp)
         }

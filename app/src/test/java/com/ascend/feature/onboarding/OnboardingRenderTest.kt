@@ -1,12 +1,22 @@
 package com.ascend.feature.onboarding
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import com.ascend.core.designsystem.theme.AscendTheme
 import com.ascend.core.model.onboarding.PrimaryGoal
@@ -96,5 +106,30 @@ class OnboardingRenderTest {
             AscendTheme { CenteredMessage("Your Ascension Begins", "Begin your assessment.") { OnboardingHint("Reduced motion") } }
         }
         compose.onNodeWithText("Your Ascension Begins").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the required safety switch is labelled and toggles from its text`() {
+        var draft by mutableStateOf(OnboardingDraft())
+        compose.setContent {
+            AscendTheme {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    PhysiologyLimitationsStep(draft) { update -> draft = update(draft) }
+                }
+            }
+        }
+        val row = compose.onNodeWithContentDescription("I understand the safety note")
+        row.performScrollTo().assertIsOff()
+        compose.onNodeWithText("I understand", substring = true).performClick()
+        row.assertIsOn()
+        assertTrue(draft.safetyAcknowledged)
+    }
+
+    @Test
+    fun `the welcome reduced motion switch is labelled and toggles from its text`() {
+        var reduced by mutableStateOf(false)
+        compose.setContent { AscendTheme { WelcomeScreen(reduced, { reduced = it }, onBegin = {}) } }
+        compose.onNodeWithText("Reduced motion", substring = true).assertIsOff().performClick().assertIsOn()
+        assertTrue(reduced)
     }
 }

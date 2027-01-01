@@ -150,7 +150,7 @@ fun StatusScreen(
         label = "sweep",
     )
 
-    Box(modifier.fillMaxSize().background(StatusPalette.groundDeep)) {
+    Box(modifier.fillMaxSize()) {
         StatusAtmosphere(sweep = sweep)
         StatusFog(running = ambient)
         StatusParticleField(running = ambient)
@@ -189,22 +189,27 @@ fun StatusScreen(
         // queue (markConsumed already ran after the plan); the optional dismiss only hides it locally
         // and changes no rewards or queue state. Reset per batch so a new completion shows again.
         val questSummary = data.questComplete
-        if (questSummary != null) {
-            var questDismissed by remember(state.pendingBatch) { mutableStateOf(false) }
-            val questReveal = if (questDismissed) 0f else motion.questWindowReveal.value
-            if (questReveal > 0.001f) {
-                Box(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
-                    QuestCompleteHud(
-                        summary = questSummary,
-                        accent = accent,
-                        reveal = questReveal,
-                        pulse = if (reduced) 1f else motion.questWindowPulse.value,
-                        onDismiss = { questDismissed = true },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+        var questDismissed by remember(state.pendingBatch) { mutableStateOf(false) }
+        val questReveal = if (questSummary == null || questDismissed) 0f else motion.questWindowReveal.value
+        val questHudVisible = questSummary != null && questReveal > 0.001f
+        if (questSummary != null && questHudVisible) {
+            Box(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+                QuestCompleteHud(
+                    summary = questSummary,
+                    accent = accent,
+                    reveal = questReveal,
+                    pulse = if (reduced) 1f else motion.questWindowPulse.value,
+                    onDismiss = { questDismissed = true },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
+
+        StatusCinematicOverlay(
+            data = data,
+            batchKey = state.pendingBatch,
+            hidden = questHudVisible,
+        )
     }
 }
 

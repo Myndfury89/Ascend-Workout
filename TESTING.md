@@ -46,6 +46,8 @@ Run everything:
 - `NewClassRewardFlowTest` — Assassin / Fighter / Ranger / Guardian on a real push‑up workout: Option B attribute scaling (Strength/Discipline goldens), **class‑neutral Player XP** matching a starter, and a Class XP line per class
 - `ClassSheetViewModelTest` (PR 7) — the sheet lists all seven classes with awake/locked state and each class's own sigil; equipping an awake class writes primary via **`setClasses` with MANUAL / `class_sheet`**; a Locked class is refused and writes nothing; **switching preserves every class's Class XP and proficiency ledgers**; current‑class is a no‑op; a secondary equal to the new primary is cleared; a class awakened while the sheet is open becomes selectable; history records the switch
 - `LockedProgressFormatterTest` (PR 7, pure) — Locked copy (D1): no‑snapshot message; coverage "X% of 50% needed" vs "met" at the gate; defining‑trait stage established / building (2 qualifying days) / no qualifying training; rounding matches Build Analysis
+- `SevenClassMatrixTest` (PR 12) — one run per catalog class through the production class sheet and workout completion: Locked refuses to equip, awakening neither equips nor grants XP, and Class XP survives switching away and back
+- `AwakeningOverrideReleaseGuardTest` / `AwakeningOverrideRequestTest` (PR 11) — the debug awakening override is absent from release-bound sources and only ever selects real Locked classes
 - `DebugYourAscendedLauncherTest` (PR 7) — **release safety**: the release‑bound source sets (`main` + `release`) and the main manifest never reference `YourAscendedDebugActivity`; the debug source set declares it (D‑PR7‑2, Option A)
 
 **Daily Quests — customizable targets + interval scheduling (pure + Robolectric):**
@@ -79,6 +81,21 @@ Run everything:
 - `ClassSheetRenderTest` (PR 7) — a Locked row is announced as locked with its progress; tapping a Locked row does not equip; tapping an awake row asks to confirm then equips; the equipped class is marked "Equipped"
 - `YourAscendedContentRenderTest` (PR 7 additions) — "Change class" opens the class sheet; a new‑class primary shows its name, not "Unbound"
 - `YourAscendedArchitectureTest` (PR 7 addition) — the class‑sheet package is scanned, and the only write on the Your Ascended surface is `setClasses`, confined to `ClassSheetViewModel`
+
+## Seven-class device checklist
+
+Use a debug build on an emulator or a disposable profile. Awakening is permanent, so never run this on
+an install whose data matters.
+
+1. Note the equipped class and its Class XP. In the class sheet, confirm Assassin, Fighter, Ranger and
+   Guardian are Locked and that tapping one does nothing.
+2. Awaken them: open **Ascend · Awaken classes (debug)**, or run
+   `adb shell am start -n com.ascend.debug/com.ascend.debug.AwakeningOverrideActivity --es awaken all`.
+3. For each of the seven classes: start to equip it and cancel (nothing changes), then equip it. Check
+   the figure, title, sigil and proficiency name on Status and Your Ascended.
+4. Log and finish one workout. Only the equipped class gains Class XP.
+5. Force-stop and reopen. The class is still equipped. Switch back to the first class and confirm its
+   Class XP is unchanged.
 
 ## Strategy
 

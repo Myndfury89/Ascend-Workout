@@ -219,4 +219,79 @@ class WorkoutFlowIntegrationTest {
         runTest {
             assertEquals(CompleteWorkoutResult.NotFound, workouts.completeWorkout("nope"))
         }
+
+    private val draftSpec = NewWorkoutSpec(userId = LOCAL_USER_ID, title = "Interrupted")
+    private val draftSet = NewSetSpec(exerciseId = "ex-pushup", volume = 10.0, unit = "reps", reps = 10)
+
+    /** Ages every logged set, as if [seconds] had passed since. */
+    private suspend fun letTimePass(
+        workoutId: String,
+        seconds: Long,
+    ) {
+        val dao = db.workoutDao()
+        dao.getSets(workoutId).forEach { dao.upsertSet(it.copy(completedAt = it.completedAt - seconds * 1000)) }
+    }
+
+    /** Two sets five minutes apart, a one hour break, then one set after resuming: 300 active seconds. */
+    private suspend fun resumedDraft(): String {
+        val id = requireNotNull(workouts.saveDraft(null, draftSpec, draftSet))
+        letTimePass(id, 300)
+        workouts.saveDraft(id, draftSpec, draftSet)
+        letTimePass(id, 3600)
+        workouts.saveDraft(id, draftSpec, draftSet, resumed = true)
+        return id
+    }
+
+    private suspend fun assertActiveSeconds(
+        expected: Long,
+        workoutId: String,
+    ) {
+        val actual = requireNotNull(workouts.getWorkout(workoutId)?.durationSeconds)
+        // Saved timestamps use the real clock, so allow a little rounding.
+        assertTrue("expected about $expected seconds, was $actual", actual in expected - 2..expected + 2)
+    }
+
+    @Test
+    fun `deleting the first set of a resumed workout removes only its own time`() =
+        runTest {
+            val id = resumedDraft()
+            assertActiveSeconds(300, id)
+
+            assertTrue(workouts.deleteSet(db.workoutDao().getSets(id).first().id))
+            assertActiveSeconds(0, id)
+        }
+
+    @Test
+    fun `deleting the set after the break keeps the time before it`() =
+        runTest {
+            val id = resumedDraft()
+            assertTrue(workouts.deleteSet(db.workoutDao().getSets(id).last().id))
+            assertActiveSeconds(300, id)
+        }
+
+    @Test
+    fun `deleting every set before the break keeps the time after it`() =
+        runTest {
+            val id = resumedDraft()
+            letTimePass(id, 60)
+            workouts.saveDraft(id, draftSpec, draftSet)
+            db.workoutDao().getSets(id).take(2).forEach { assertTrue(workouts.deleteSet(it.id)) }
+            assertActiveSeconds(60, id)
+        }
+
+    @Test
+    fun `correcting a set repeatedly after resume does not add its time again`() =
+        runTest {
+            val id = resumedDraft()
+            repeat(5) {
+                letTimePass(id, 60)
+                workouts.saveDraft(id, draftSpec, draftSet)
+                assertTrue(workouts.deleteSet(db.workoutDao().getSets(id).last().id))
+            }
+            letTimePass(id, 60)
+            workouts.saveDraft(id, draftSpec, draftSet)
+
+            // Five minutes before the break and six after it.
+            assertActiveSeconds(660, id)
+        }
 }

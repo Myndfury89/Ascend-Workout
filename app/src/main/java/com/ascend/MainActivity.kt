@@ -1,7 +1,9 @@
 package com.ascend
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,13 +23,18 @@ class MainActivity : ComponentActivity() {
     lateinit var reducedMotionController: ReducedMotionController
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // The realm backdrop is always dark, so system bar icons stay light in either system theme.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
         val reducedMotionFlags = reducedMotionController.observe()
         setContent {
             // App-root LocalMotionSpec: every screen below (incl. the sigils) reads this one spec.
             ProvideMotionSpec(reducedMotionFlags) {
-                AscendTheme {
+                // Every screen sits on dark realm art; the light scheme would be dark text on dark art.
+                AscendTheme(darkTheme = true) {
                     Surface(modifier = Modifier.fillMaxSize()) {
                         AscendRoot()
                     }

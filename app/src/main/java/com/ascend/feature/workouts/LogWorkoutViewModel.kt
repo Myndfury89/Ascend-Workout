@@ -197,7 +197,12 @@ class LogWorkoutViewModel
                                 .filter { it.value > 0L }
                                 .map { CelebrationAttributeGain(it.key, it.value) }
                                 .sortedBy { it.attribute.ordinal }
-                        val subtitle = workoutSubtitle(workout?.title ?: editor.value.title, workout?.durationSeconds, workout?.sets.orEmpty())
+                        val subtitle =
+                            workoutSubtitle(
+                                workout?.title ?: editor.value.title,
+                                workout?.durationSeconds,
+                                workout?.sets.orEmpty(),
+                            )
                         val level = progress?.level ?: result.newLevel
                         val into = progress?.currentLevelXp ?: 0L
                         val toNext = progress?.xpToNextLevel ?: 0L

@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ascend.core.designsystem.component.FullDisplayDialogWindow
 import com.ascend.core.designsystem.component.PrimaryActionButton
 import com.ascend.core.designsystem.motion.AscendVerb
 import com.ascend.core.designsystem.motion.LocalMotionSpec
@@ -110,6 +111,7 @@ fun RewardCelebration(
                 decorFitsSystemWindows = false,
             ),
     ) {
+        FullDisplayDialogWindow()
         val atmosphere = androidx.hilt.navigation.compose.hiltViewModel<com.ascend.core.designsystem.realm.RealmAtmosphereViewModel>()
         val realmState by atmosphere.state.collectAsStateWithLifecycle()
         RewardCelebrationContent(

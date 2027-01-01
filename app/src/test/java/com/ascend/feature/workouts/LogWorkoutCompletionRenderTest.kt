@@ -56,7 +56,7 @@ class LogWorkoutCompletionRenderTest {
                         onBack = {},
                         onTitleChange = {},
                         onDifficultyChange = {},
-                        onAddSet = { _, _, _ -> },
+                        onAddSet = { _, _, _, _ -> },
                         onDeleteSet = {},
                         onFinish = {},
                         onDismissCompletion = { dismissed = true },

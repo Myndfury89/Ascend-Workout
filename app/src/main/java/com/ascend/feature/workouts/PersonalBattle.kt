@@ -1,3 +1,5 @@
+@file:Suppress("FunctionNaming", "LongParameterList")
+
 package com.ascend.feature.workouts
 
 import androidx.compose.foundation.layout.Column
@@ -30,11 +32,11 @@ internal const val BOSS_STARTER_GOAL =
 internal const val BOSS_ABANDON_ACTION = "Abandon / restart"
 internal const val BOSS_ABANDON_TITLE = "Abandon this trial?"
 internal const val BOSS_ABANDON_BODY =
-    "The current boss trial will reset so you can start again. Your workouts and XP stay as they are. Rest is never penalized."
+    "The current boss trial will reset so you can start again. " +
+        "Your workouts and XP stay as they are. Rest is never penalized."
 internal const val BOSS_ABANDON_CONFIRM = "Abandon and restart"
 internal const val BOSS_ABANDON_KEEP = "Keep going"
 
-@Suppress("FunctionNaming") // Compose components use PascalCase.
 @Composable
 internal fun PersonalBattle(state: WorkoutsUiState) {
     if (state.player.isEmpty()) return
@@ -88,7 +90,6 @@ internal fun PersonalBattle(state: WorkoutsUiState) {
     }
 }
 
-@Suppress("FunctionNaming")
 @Composable
 private fun ActiveBossCard(
     name: String,
@@ -132,7 +133,6 @@ private fun ActiveBossCard(
     )
 }
 
-@Suppress("FunctionNaming")
 @Composable
 private fun BossGoalCopy(
     firstTime: Boolean,
@@ -157,7 +157,6 @@ private fun BossGoalCopy(
     }
 }
 
-@Suppress("FunctionNaming")
 @Composable
 private fun BossTrialActions(
     name: String,
@@ -199,7 +198,6 @@ private fun BossTrialActions(
     }
 }
 
-@Suppress("FunctionNaming")
 @Composable
 private fun AbandonTrialDialog(
     onConfirm: () -> Unit,

@@ -127,7 +127,8 @@ class TrainingGroundsBossProgressTest {
             assertEquals(1, historyBefore.size)
 
             val context = ApplicationProvider.getApplicationContext<Context>()
-            val prefs = context.getSharedPreferences(BossTrialStore.prefsName(LOCAL_USER_ID), Context.MODE_PRIVATE)
+            val prefs =
+                context.getSharedPreferences(BossTrialStore.prefsName(LOCAL_USER_ID), Context.MODE_PRIVATE)
             prefs.edit().clear().apply()
             val store = BossTrialStore(prefs)
             store.save(AdaptiveBoss.starter(System.currentTimeMillis(), "UTC"))

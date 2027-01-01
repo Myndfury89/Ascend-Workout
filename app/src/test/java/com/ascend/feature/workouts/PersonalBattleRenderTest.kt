@@ -81,6 +81,10 @@ class PersonalBattleRenderTest {
 
     private fun clearBossPrefs(player: String) {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        context.getSharedPreferences(BossTrialStore.prefsName(player), Context.MODE_PRIVATE).edit().clear().apply()
+        context
+            .getSharedPreferences(BossTrialStore.prefsName(player), Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .apply()
     }
 }

@@ -37,6 +37,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ascend.R
 import com.ascend.core.designsystem.component.CenteredPlaceholder
+import com.ascend.core.designsystem.realm.RealmAtmosphereViewModel
+import com.ascend.core.designsystem.realm.RealmCatalog
+import com.ascend.core.designsystem.realm.RealmDefinition
 import com.ascend.core.model.Workout
 import com.ascend.core.model.WorkoutStatus
 import java.text.DateFormat
@@ -49,14 +52,18 @@ fun WorkoutScreen(
     onOpenTrainingGrounds: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: WorkoutsViewModel = hiltViewModel(),
+    realmViewModel: RealmAtmosphereViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val realmState by realmViewModel.state.collectAsStateWithLifecycle()
     WorkoutTabContent(
         state = state,
         onResumeWorkout = onResumeWorkout,
         onLogWorkout = onLogWorkout,
         onOpenTrainingGrounds = onOpenTrainingGrounds,
         modifier = modifier,
+        realm = realmState.realm,
+        lowPerformance = realmState.lowPerformance,
     )
 }
 
@@ -67,6 +74,8 @@ internal fun WorkoutTabContent(
     onLogWorkout: () -> Unit,
     onOpenTrainingGrounds: () -> Unit,
     modifier: Modifier = Modifier,
+    realm: RealmDefinition = RealmCatalog.realmForLevel(1),
+    lowPerformance: Boolean = false,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -79,7 +88,7 @@ internal fun WorkoutTabContent(
             if (!state.isLoading) {
                 item {
                     Spacer(Modifier.height(12.dp))
-                    PersonalBattle(state)
+                    PersonalBattle(state, realm = realm, lowPerformance = lowPerformance)
                 }
             }
             if (!state.isLoading && state.workouts.isEmpty()) {

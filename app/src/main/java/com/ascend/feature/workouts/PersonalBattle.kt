@@ -1,7 +1,9 @@
-@file:Suppress("FunctionNaming", "LongParameterList")
+@file:Suppress("FunctionNaming", "LongParameterList", "MagicNumber")
 
 package com.ascend.feature.workouts
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,9 +20,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.ascend.core.designsystem.realm.RealmCatalog
+import com.ascend.core.designsystem.realm.RealmDefinition
+import com.ascend.core.designsystem.realm.RealmEnvironment
+import com.ascend.core.designsystem.theme.StatusPalette
 import com.ascend.core.domain.dungeon.AdaptiveBoss
 import com.ascend.core.domain.dungeon.BossProgress
 import com.ascend.core.domain.dungeon.BossTrial
@@ -36,9 +43,14 @@ internal const val BOSS_ABANDON_BODY =
         "Your workouts and XP stay as they are. Rest is never penalized."
 internal const val BOSS_ABANDON_CONFIRM = "Abandon and restart"
 internal const val BOSS_ABANDON_KEEP = "Keep going"
+private val BOSS_CARD_SCRIM = Color(0x6B030710)
 
 @Composable
-internal fun PersonalBattle(state: WorkoutsUiState) {
+internal fun PersonalBattle(
+    state: WorkoutsUiState,
+    realm: RealmDefinition = RealmCatalog.realmForLevel(1),
+    lowPerformance: Boolean = false,
+) {
     if (state.player.isEmpty()) return
     val prefs = LocalContext.current.getSharedPreferences(BossTrialStore.prefsName(state.player), 0)
     val store = remember(prefs) { BossTrialStore(prefs) }
@@ -49,15 +61,25 @@ internal fun PersonalBattle(state: WorkoutsUiState) {
     val recommendedLevel = (index + 1) * AdaptiveBoss.LEVEL_STEP
     val firstTime = state.workouts.none { it.isCompleted && it.sets.isNotEmpty() }
 
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth(),
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp)),
     ) {
+        RealmEnvironment(
+            realm = realm,
+            modifier = Modifier.matchParentSize(),
+            lowPerformance = lowPerformance,
+        )
+        // Extra scrim so trial copy stays readable over the realm plate, matching unlock overlays.
+        Box(Modifier.matchParentSize().background(BOSS_CARD_SCRIM))
         Column(Modifier.padding(16.dp)) {
             if (name == null) {
-                Text("All 20 adversaries defeated")
+                Text("All 20 adversaries defeated", color = StatusPalette.textPrimary)
             } else {
                 ActiveBossCard(
+                    index = index,
                     name = name,
                     recommendedLevel = recommendedLevel,
                     state = state,
@@ -92,6 +114,7 @@ internal fun PersonalBattle(state: WorkoutsUiState) {
 
 @Composable
 private fun ActiveBossCard(
+    index: Int,
     name: String,
     recommendedLevel: Int,
     state: WorkoutsUiState,
@@ -107,16 +130,19 @@ private fun ActiveBossCard(
             if (firstTime) AdaptiveBoss.starter(now) else AdaptiveBoss.offer(state.workouts, now)
         }
     val score = AdaptiveBoss.score(trial, state.workouts, System.currentTimeMillis())
+    BossPortrait(index = index, bossName = name)
+    Spacer(Modifier.height(8.dp))
     Text(
         "$name · ${AdaptiveBoss.HP - score.damage}/1000 HP",
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
+        color = StatusPalette.textPrimary,
     )
     Spacer(Modifier.height(4.dp))
     Text(
         "Recommended from level $recommendedLevel. Guidance only.",
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = StatusPalette.textMuted,
     )
     Spacer(Modifier.height(8.dp))
     BossGoalCopy(firstTime = firstTime, active = active, trial = trial, score = score)
@@ -140,19 +166,26 @@ private fun BossGoalCopy(
     trial: BossTrial,
     score: BossProgress,
 ) {
+    val ink = StatusPalette.textPrimary
     if (firstTime) {
-        Text(BOSS_STARTER_TITLE, fontWeight = FontWeight.Bold)
+        Text(BOSS_STARTER_TITLE, fontWeight = FontWeight.Bold, color = ink)
         Spacer(Modifier.height(4.dp))
-        Text(BOSS_STARTER_GOAL, style = MaterialTheme.typography.bodyMedium)
+        Text(BOSS_STARTER_GOAL, style = MaterialTheme.typography.bodyMedium, color = ink)
         if (active != null) {
             Spacer(Modifier.height(4.dp))
-            Text("Complete workouts on ${score.days}/${trial.days} days after starting. No deadline.")
+            Text(
+                "Complete workouts on ${score.days}/${trial.days} days after starting. No deadline.",
+                color = ink,
+            )
         }
     } else {
-        Text("Complete workouts on ${score.days}/${trial.days} days after starting. No deadline.")
+        Text(
+            "Complete workouts on ${score.days}/${trial.days} days after starting. No deadline.",
+            color = ink,
+        )
         trial.goal?.let {
             Spacer(Modifier.height(4.dp))
-            Text("${it.name} · ${it.baseline} → ${it.target} ${it.unit} in one session")
+            Text("${it.name} · ${it.baseline} → ${it.target} ${it.unit} in one session", color = ink)
         }
     }
 }
@@ -168,6 +201,7 @@ private fun BossTrialActions(
     onVictory: () -> Unit,
     onAbandon: () -> Unit,
 ) {
+    val ink = StatusPalette.textPrimary
     when {
         active == null -> {
             if (trial.goal != null) {
@@ -180,18 +214,18 @@ private fun BossTrialActions(
             }
         }
         score.damage == AdaptiveBoss.HP -> {
-            Text("$name defeated")
+            Text("$name defeated", color = ink)
             TextButton(onClick = onVictory) { Text("Record victory") }
         }
         else -> {
             if (score.breakthrough) {
-                Text("Breakthrough earned · +250")
+                Text("Breakthrough earned · +250", color = ink)
             } else if (trial.goal != null) {
                 TextButton(onClick = { onStart(trial.copy(goal = null)) }) {
                     Text("Switch to consistency · keep days")
                 }
             } else {
-                Text("Consistency · finish all days for +250")
+                Text("Consistency · finish all days for +250", color = ink)
             }
             TextButton(onClick = onAbandon) { Text(BOSS_ABANDON_ACTION) }
         }

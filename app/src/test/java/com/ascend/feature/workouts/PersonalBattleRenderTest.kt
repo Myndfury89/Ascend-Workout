@@ -1,11 +1,16 @@
 package com.ascend.feature.workouts
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import com.ascend.core.designsystem.motion.LocalMotionSpec
+import com.ascend.core.designsystem.motion.MotionSpec
+import com.ascend.core.designsystem.realm.RealmCatalog
 import com.ascend.core.designsystem.theme.AscendTheme
 import com.ascend.core.domain.dungeon.AdaptiveBoss
 import org.junit.Assert.assertEquals
@@ -31,15 +36,20 @@ class PersonalBattleRenderTest {
         clearBossPrefs(player)
         compose.setContent {
             AscendTheme(darkTheme = true) {
-                WorkoutTabContent(
-                    state = WorkoutsUiState(isLoading = false, workouts = emptyList(), player = player, level = 1),
-                    onResumeWorkout = {},
-                    onLogWorkout = {},
-                    onOpenTrainingGrounds = {},
-                )
+                CompositionLocalProvider(LocalMotionSpec provides MotionSpec.Reduced) {
+                    WorkoutTabContent(
+                        state = WorkoutsUiState(isLoading = false, workouts = emptyList(), player = player, level = 1),
+                        onResumeWorkout = {},
+                        onLogWorkout = {},
+                        onOpenTrainingGrounds = {},
+                        realm = RealmCatalog.realmForLevel(1),
+                        lowPerformance = true,
+                    )
+                }
             }
         }
 
+        compose.onNodeWithContentDescription("The Dormant").assertIsDisplayed()
         compose.onNodeWithText("The Dormant · 1000/1000 HP").assertIsDisplayed()
         compose.onNodeWithText(BOSS_STARTER_TITLE).assertIsDisplayed()
         compose.onNodeWithText(BOSS_STARTER_GOAL).assertIsDisplayed()
@@ -59,9 +69,13 @@ class PersonalBattleRenderTest {
 
         compose.setContent {
             AscendTheme(darkTheme = true) {
-                PersonalBattle(
-                    WorkoutsUiState(isLoading = false, workouts = emptyList(), player = player, level = 1),
-                )
+                CompositionLocalProvider(LocalMotionSpec provides MotionSpec.Reduced) {
+                    PersonalBattle(
+                        WorkoutsUiState(isLoading = false, workouts = emptyList(), player = player, level = 1),
+                        realm = RealmCatalog.realmForLevel(24),
+                        lowPerformance = true,
+                    )
+                }
             }
         }
 

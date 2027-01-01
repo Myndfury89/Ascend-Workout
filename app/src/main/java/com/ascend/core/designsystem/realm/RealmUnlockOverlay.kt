@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.ascend.core.designsystem.component.FullDisplayDialogWindow
 import com.ascend.core.designsystem.motion.AscendVerb
 import com.ascend.core.designsystem.motion.LocalMotionSpec
 import com.ascend.core.designsystem.neon.NeonBlue
@@ -60,6 +61,7 @@ fun RealmUnlockOverlay(
         onDismissRequest = onContinue,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        FullDisplayDialogWindow()
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             RealmEnvironment(realm = realm, lowPerformance = lowPerformance)
             Box(

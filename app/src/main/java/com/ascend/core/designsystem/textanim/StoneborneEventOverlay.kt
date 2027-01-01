@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.ascend.core.designsystem.component.FullDisplayDialogWindow
 import com.ascend.core.designsystem.component.PrimaryActionButton
 import com.ascend.core.designsystem.motion.LocalMotionSpec
 import com.ascend.core.designsystem.theme.Aqua
@@ -77,6 +78,7 @@ fun StoneborneEventOverlay(
                 decorFitsSystemWindows = false,
             ),
     ) {
+        FullDisplayDialogWindow()
         Box(
             modifier
                 .fillMaxSize()

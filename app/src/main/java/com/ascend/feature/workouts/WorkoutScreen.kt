@@ -79,7 +79,8 @@ fun WorkoutScreen(
 
         ExtendedFloatingActionButton(
             onClick = onLogWorkout,
-            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+            // An expanded extended FAB hides its text from accessibility, so the icon carries the label.
+            icon = { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.workout_log_action)) },
             text = { Text(stringResource(R.string.workout_log_action)) },
             modifier =
                 Modifier

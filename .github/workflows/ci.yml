@@ -30,6 +30,25 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
+      # Robolectric downloads these jars while tests run, without retrying. Have them in place first.
+      - name: Restore Robolectric jars
+        id: robolectric-jars
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-jars-${{ hashFiles('.github/scripts/fetch-robolectric-jars.sh') }}
+
+      - name: Fetch Robolectric jars
+        run: bash .github/scripts/fetch-robolectric-jars.sh
+
+      # Saved before the gates so that a failing test does not lose the download.
+      - name: Save Robolectric jars
+        if: steps.robolectric-jars.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.robolectric-jars.outputs.cache-primary-key }}
+
       - name: Run gates
         run: ./gradlew --no-daemon testDebugUnitTest assembleDebug ktlintCheck detekt
 

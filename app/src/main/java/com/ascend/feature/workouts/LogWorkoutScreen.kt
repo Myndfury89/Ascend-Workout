@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ascend.R
@@ -52,6 +53,8 @@ import com.ascend.core.common.WeightUnits
 import com.ascend.core.designsystem.component.PrimaryActionButton
 import com.ascend.core.designsystem.component.QuickProgressButton
 import com.ascend.core.designsystem.component.WeightUnitSelector
+import com.ascend.core.designsystem.textanim.RequiemDisplayTitle
+import com.ascend.core.designsystem.textanim.RewardCelebration
 import com.ascend.core.model.Difficulty
 import com.ascend.core.model.Exercise
 import com.ascend.core.model.ObjectiveType
@@ -138,7 +141,11 @@ internal fun LogWorkoutContent(
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
             }
-            Text(stringResource(R.string.workout_log_action), style = MaterialTheme.typography.headlineMedium)
+            RequiemDisplayTitle(
+                text = stringResource(R.string.workout_log_action),
+                maxFontSize = 26.sp,
+                modifier = Modifier.weight(1f),
+            )
         }
 
         Spacer(Modifier.height(12.dp))
@@ -203,24 +210,9 @@ internal fun LogWorkoutContent(
     }
 
     state.completion?.let { completion ->
-        AlertDialog(
-            onDismissRequest = onDismissCompletion,
-            confirmButton = {
-                TextButton(onClick = onDismissCompletion) { Text(stringResource(R.string.quest_dismiss)) }
-            },
-            title = {
-                Text(
-                    if (completion.leveledUp) {
-                        stringResource(R.string.quest_level_up_title)
-                    } else {
-                        stringResource(R.string.workout_complete_title)
-                    },
-                )
-            },
-            text = {
-                val levelLine = if (completion.leveledUp) "  •  Level ${completion.newLevel}" else ""
-                Text("+${completion.xp} XP$levelLine")
-            },
+        RewardCelebration(
+            model = completion.celebration,
+            onContinue = onDismissCompletion,
         )
     }
 }

@@ -111,6 +111,21 @@
             </intent-filter>
         </activity>
 
+        <!--
+          Debug-only awakening override (Pathways PR 11): awakens Locked classes on a disposable QA
+          profile. The repository also refuses the override outside debug builds. Debug only.
+        -->
+        <activity
+            android:name="com.ascend.debug.AwakeningOverrideActivity"
+            android:exported="true"
+            android:label="Ascend · Awaken classes (debug)"
+            android:theme="@style/Theme.Ascend">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
     </application>
 
 </manifest>

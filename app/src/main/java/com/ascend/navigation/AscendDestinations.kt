@@ -38,11 +38,16 @@ data object TrainingGrounds
 // Log-workout flow pushed on top of the Workout tab. The optional exerciseId preselects a movement
 // in the picker (set when entered from Training Grounds); the FAB path passes null.
 @Serializable
-data class LogWorkout(val exerciseId: String? = null)
+data class LogWorkout(val exerciseId: String? = null, val workoutId: String? = null)
 
 // Read-only Build Analysis (Build Characteristics + Class Affinity), pushed from the Status tab.
 @Serializable
 data object BuildAnalysis
+
+// The production "Your Ascended" surface (figure + class sheet), pushed from the Status tab. Not a
+// bottom-bar tab; the five primary destinations are unchanged.
+@Serializable
+data object YourAscended
 
 // Account: Community identity + sign-in (AuthScreen). Community-only; not required for the core loop.
 // Registered only when BuildConfig.COMMUNITY_ENABLED is true (off for the beta).

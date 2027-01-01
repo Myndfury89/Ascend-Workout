@@ -44,6 +44,7 @@ import java.util.Date
 
 @Composable
 fun WorkoutScreen(
+    onResumeWorkout: (String) -> Unit,
     onLogWorkout: () -> Unit,
     onOpenTrainingGrounds: () -> Unit,
     modifier: Modifier = Modifier,
@@ -71,7 +72,7 @@ fun WorkoutScreen(
             } else {
                 items(state.workouts, key = { it.id }) { workout ->
                     Spacer(Modifier.height(12.dp))
-                    WorkoutListCard(workout)
+                    WorkoutListCard(workout, onResumeWorkout)
                 }
             }
             item { Spacer(Modifier.height(88.dp)) }
@@ -79,7 +80,8 @@ fun WorkoutScreen(
 
         ExtendedFloatingActionButton(
             onClick = onLogWorkout,
-            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+            // An expanded extended FAB hides its text from accessibility, so the icon carries the label.
+            icon = { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.workout_log_action)) },
             text = { Text(stringResource(R.string.workout_log_action)) },
             modifier =
                 Modifier
@@ -131,20 +133,30 @@ internal fun TrainingGroundsEntryCard(onOpenTrainingGrounds: () -> Unit) {
 }
 
 @Composable
-private fun WorkoutListCard(workout: Workout) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+internal fun WorkoutListCard(
+    workout: Workout,
+    onResume: (String) -> Unit,
+) {
+    val canResume = workout.status == WorkoutStatus.IN_PROGRESS
+    val card = if (canResume) Modifier.clickable { onResume(workout.id) } else Modifier
+    Card(modifier = card.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
+            if (canResume) {
+                Text(stringResource(R.string.workout_resume), color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(4.dp))
+            }
             Text(workout.title, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             Text(
-                DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(workout.performedAt)),
+                DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                    .format(Date(workout.performedAt)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
             val summary =
                 "${workout.setCount} sets  •  ${workout.totalVolume.toInt()} total volume" +
-                    if (workout.status == WorkoutStatus.IN_PROGRESS) "  •  in progress" else ""
+                    if (canResume) "  •  in progress" else ""
             Text(
                 summary,
                 style = MaterialTheme.typography.bodyMedium,

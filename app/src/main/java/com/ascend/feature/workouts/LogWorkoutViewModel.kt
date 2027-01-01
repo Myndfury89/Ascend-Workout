@@ -22,6 +22,7 @@ import com.ascend.core.model.Difficulty
 import com.ascend.core.model.Exercise
 import com.ascend.core.model.ObjectiveType
 import com.ascend.core.model.WorkoutSet
+import com.ascend.core.model.WorkoutStatus
 import com.ascend.navigation.LogWorkout
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,9 +33,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 data class WorkoutCompletionInfo(
@@ -45,6 +47,9 @@ data class WorkoutCompletionInfo(
 )
 
 data class LogWorkoutUiState(
+    val ready: Boolean = false,
+    val hasDraft: Boolean = false,
+    val closed: Boolean = false,
     val exercises: List<Exercise> = emptyList(),
     val title: String = DEFAULT_TITLE,
     val difficulty: Difficulty = Difficulty.MODERATE,
@@ -61,40 +66,25 @@ data class LogWorkoutUiState(
 }
 
 @HiltViewModel
+@Suppress("TooManyFunctions")
 class LogWorkoutViewModel
     @Inject
     constructor(
         private val playerRepository: PlayerRepository,
         private val workoutRepository: WorkoutRepository,
         private val seedExerciseCatalog: SeedExerciseCatalogUseCase,
-        savedStateHandle: SavedStateHandle,
+        private val savedStateHandle: SavedStateHandle,
     ) : ViewModel() {
-        private val preselectedExerciseId: String? = savedStateHandle.toRoute<LogWorkout>().exerciseId
+        private val route = savedStateHandle.toRoute<LogWorkout>()
         private val userId = MutableStateFlow<String?>(null)
-        private val workoutId = MutableStateFlow<String?>(null)
-        private val title = MutableStateFlow(LogWorkoutUiState.DEFAULT_TITLE)
-        private val difficulty = MutableStateFlow(Difficulty.MODERATE)
-        private val completion = MutableStateFlow<WorkoutCompletionInfo?>(null)
+        private var workoutId: String? = savedStateHandle["draftId"] ?: route.workoutId
+        private var resumed = workoutId != null
+        private val editor = MutableStateFlow(LogWorkoutUiState(preselectedExerciseId = route.exerciseId))
+        private val writes = Mutex()
 
-        @OptIn(ExperimentalCoroutinesApi::class)
         val uiState: StateFlow<LogWorkoutUiState> =
-            combine(
-                workoutRepository.observeExercises(),
-                workoutId.flatMapLatest { id ->
-                    if (id == null) flowOf(null) else workoutRepository.observeWorkout(id)
-                },
-                title,
-                difficulty,
-                completion,
-            ) { exercises, workout, title, difficulty, completion ->
-                LogWorkoutUiState(
-                    exercises = exercises,
-                    title = title,
-                    difficulty = difficulty,
-                    sets = workout?.sets.orEmpty(),
-                    completion = completion,
-                    preselectedExerciseId = preselectedExerciseId,
-                )
+            combine(workoutRepository.observeExercises(), editor) { exercises, state ->
+                state.copy(exercises = exercises)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LogWorkoutUiState())
 
         /** The display weight unit; canonical storage is always kilograms. */
@@ -110,6 +100,24 @@ class LogWorkoutViewModel
                 val uid = playerRepository.ensureLocalPlayer()
                 seedExerciseCatalog()
                 userId.value = uid
+                val id = workoutId
+                if (id == null) {
+                    editor.value = editor.value.copy(ready = true)
+                } else {
+                    val draft = workoutRepository.getWorkout(id)
+                    editor.value =
+                        if (draft?.userId == uid && draft.status == WorkoutStatus.IN_PROGRESS) {
+                            LogWorkoutUiState(
+                                ready = true,
+                                hasDraft = true,
+                                title = draft.title,
+                                difficulty = draft.difficulty,
+                                sets = draft.sets,
+                            )
+                        } else {
+                            editor.value.copy(closed = true)
+                        }
+                }
             }
         }
 
@@ -119,61 +127,86 @@ class LogWorkoutViewModel
             }
 
         fun setTitle(value: String) {
-            title.value = value
+            editor.value = editor.value.copy(title = value)
         }
 
         fun setDifficulty(value: Difficulty) {
-            difficulty.value = value
+            editor.value = editor.value.copy(difficulty = value)
         }
 
         fun addSet(
             exercise: Exercise,
             value: Int,
             weight: Double?,
-        ) = viewModelScope.launch {
-            if (value <= 0) return@launch
-            val uid = userId.filterNotNull().first()
-            val id = ensureWorkout(uid)
+            durationSeconds: Long? = null,
+        ) = edit {
+            if (value <= 0) return@edit
             // The screen provides the weight in the display unit; store it canonically in kg.
             val canonicalWeight = weight?.let { WeightUnits.toCanonicalKg(it, weightUnit.value) }
-            workoutRepository.addSet(
-                id,
+            // DISTANCE sets may carry an optional pace time (K10); DURATION still maps the main
+            // value to seconds. volume stays the distance, so XP and attribute math are unchanged.
+            val storedDuration =
+                when (exercise.measurementType) {
+                    ObjectiveType.DURATION -> value.toLong()
+                    ObjectiveType.DISTANCE -> durationSeconds
+                    else -> null
+                }
+            save(
                 NewSetSpec(
                     exerciseId = exercise.id,
                     volume = value.toDouble(),
                     unit = exercise.defaultUnit,
                     reps = if (exercise.measurementType.isRepBased()) value else null,
                     weight = canonicalWeight,
-                    durationSeconds = if (exercise.measurementType == ObjectiveType.DURATION) value.toLong() else null,
+                    durationSeconds = storedDuration,
                     distance = if (exercise.measurementType == ObjectiveType.DISTANCE) value.toDouble() else null,
                 ),
             )
         }
 
         fun deleteSet(setId: String) =
-            viewModelScope.launch {
-                workoutRepository.deleteSet(setId)
+            edit {
+                if (editor.value.sets.any { it.id == setId } && workoutRepository.deleteSet(setId)) {
+                    refreshSets()
+                }
+            }
+
+        fun saveForLater() =
+            edit {
+                if (workoutId == null || save()) close()
+            }
+
+        fun discard() =
+            edit {
+                val id = workoutId ?: return@edit
+                workoutRepository.discardDraft(id, requireNotNull(userId.value))
+                close()
             }
 
         fun finish() =
-            viewModelScope.launch {
-                val id = workoutId.value ?: return@launch
-                val uid = userId.filterNotNull().first()
-                val before = playerRepository.observeProgress(uid).first()
+            edit {
+                val id = workoutId ?: return@edit
+                if (!save()) return@edit
+                val before = playerRepository.observeProgress(requireNotNull(userId.value)).first()
                 when (val result = workoutRepository.completeWorkout(id)) {
                     is CompleteWorkoutResult.Completed -> {
-                        val progress = playerRepository.observeProgress(uid).first()
+                        val progress = playerRepository.observeProgress(requireNotNull(userId.value)).first()
                         val workout = workoutRepository.getWorkout(id)
                         val gains =
                             result.attributeDeltas
                                 .filter { it.value > 0L }
                                 .map { CelebrationAttributeGain(it.key, it.value) }
                                 .sortedBy { it.attribute.ordinal }
-                        val subtitle = workoutSubtitle(workout?.title ?: title.value, workout?.durationSeconds, workout?.sets.orEmpty())
+                        val subtitle =
+                            workoutSubtitle(
+                                workout?.title ?: editor.value.title,
+                                workout?.durationSeconds,
+                                workout?.sets.orEmpty(),
+                            )
                         val level = progress?.level ?: result.newLevel
                         val into = progress?.currentLevelXp ?: 0L
                         val toNext = progress?.xpToNextLevel ?: 0L
-                        completion.value =
+                        val info =
                             WorkoutCompletionInfo(
                                 xp = result.xpAwarded,
                                 leveledUp = result.leveledUp,
@@ -204,28 +237,51 @@ class LogWorkoutViewModel
                                             ),
                                     ),
                             )
+                        editor.value = editor.value.copy(completion = info)
                     }
-                    else -> Unit
+                    CompleteWorkoutResult.Empty -> refreshSets()
+                    else -> close()
                 }
             }
 
-        fun dismissCompletion() {
-            completion.value = null
+        private fun close() {
+            editor.value = editor.value.copy(closed = true)
         }
 
-        /** Create the backing workout on first set so empty drafts never persist. */
-        private suspend fun ensureWorkout(uid: String): String {
-            workoutId.value?.let { return it }
-            val id =
-                workoutRepository.createWorkout(
-                    NewWorkoutSpec(
-                        userId = uid,
-                        title = title.value.ifBlank { LogWorkoutUiState.DEFAULT_TITLE },
-                        difficulty = difficulty.value,
-                    ),
+        // Serialize taps, including Back during the first insert and repeated Finish taps.
+        private fun edit(action: suspend () -> Unit) =
+            viewModelScope.launch {
+                writes.withLock {
+                    val state = editor.value
+                    if (state.ready && !state.closed && state.completion == null) action()
+                }
+            }
+
+        private suspend fun refreshSets() {
+            val workout = workoutRepository.getWorkout(requireNotNull(workoutId))
+            editor.value = editor.value.copy(hasDraft = true, sets = workout?.sets.orEmpty())
+        }
+
+        private suspend fun save(set: NewSetSpec? = null): Boolean {
+            val state = editor.value
+            val spec =
+                NewWorkoutSpec(
+                    userId = requireNotNull(userId.value),
+                    title = state.title.ifBlank { LogWorkoutUiState.DEFAULT_TITLE },
+                    difficulty = state.difficulty,
                 )
-            workoutId.value = id
-            return id
+            val id = workoutRepository.saveDraft(workoutId, spec, set, resumed)
+            if (id == null) {
+                close()
+                return false
+            }
+            workoutId = id
+            savedStateHandle["draftId"] = id
+            if (set != null) {
+                resumed = false
+                refreshSets()
+            }
+            return true
         }
 
         private fun ObjectiveType.isRepBased(): Boolean = this == ObjectiveType.REPETITIONS || this == ObjectiveType.WEIGHT_AND_REPS

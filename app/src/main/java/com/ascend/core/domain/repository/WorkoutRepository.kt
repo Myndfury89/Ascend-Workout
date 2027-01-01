@@ -43,7 +43,22 @@ sealed interface CompleteWorkoutResult {
     data object NotFound : CompleteWorkoutResult
 }
 
-interface WorkoutRepository {
+interface WorkoutDrafts {
+    /** Save edits and an optional set atomically. A stale draft never creates a replacement. */
+    suspend fun saveDraft(
+        workoutId: String?,
+        spec: NewWorkoutSpec,
+        newSet: NewSetSpec? = null,
+        resumed: Boolean = false,
+    ): String?
+
+    suspend fun discardDraft(
+        workoutId: String,
+        userId: String,
+    ): Boolean
+}
+
+interface WorkoutRepository : WorkoutDrafts {
     fun observeExercises(): Flow<List<Exercise>>
 
     suspend fun getExercise(exerciseId: String): Exercise?

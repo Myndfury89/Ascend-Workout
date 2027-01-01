@@ -65,6 +65,7 @@ private const val TAB_ALL = "All exercises"
 private const val TAB_FAVORITES = "Favorites"
 private const val FAVORITES_HEADER = "Favorite training"
 private const val BACK_LABEL = "‹ Back"
+private const val LOADING = "Loading exercises…"
 private const val EMPTY_SEARCH = "No exercises match your search."
 private const val EMPTY_FAVORITES = "No favorites yet. Tap the star on any exercise to add it here."
 
@@ -129,6 +130,7 @@ fun TrainingGroundsContent(
         state.favoriteRows.size + state.sections.sumOf { it.rows.size }
     val announcement =
         when {
+            state.loading -> LOADING
             state.isEmpty && state.tab == TrainingGroundsTab.FAVORITES && state.query.isBlank() -> EMPTY_FAVORITES
             state.isEmpty -> EMPTY_SEARCH
             visibleCount == 1 -> "1 exercise"
@@ -189,7 +191,7 @@ fun TrainingGroundsContent(
             val fadeMs = if (spec.reducedMotion) AscendVerb.REDUCED_MS else AscendMotionTokens.STANDARD
             val fadeEasing = if (spec.reducedMotion) LinearEasing else AscendEasing.settle
             if (state.isEmpty) {
-                EmptyMessage(state, announcement)
+                EmptyMessage(announcement)
             } else {
                 LazyColumn(
                     Modifier.fillMaxSize().semantics {
@@ -270,18 +272,9 @@ private fun androidx.compose.foundation.lazy.LazyItemScope.libraryRowMotion(
         )
 
 @Composable
-private fun EmptyMessage(
-    state: TrainingGroundsUiState,
-    announcement: String,
-) {
-    val message =
-        if (state.tab == TrainingGroundsTab.FAVORITES && state.query.isBlank()) {
-            EMPTY_FAVORITES
-        } else {
-            EMPTY_SEARCH
-        }
+private fun EmptyMessage(announcement: String) {
     Text(
-        message,
+        announcement,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier =

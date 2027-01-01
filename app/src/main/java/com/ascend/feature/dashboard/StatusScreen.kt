@@ -41,6 +41,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ascend.core.common.CommunityAccess
 import com.ascend.core.common.CommunityFeatures
+import com.ascend.core.designsystem.component.DeviceStorageNotice
 import com.ascend.core.designsystem.motion.MotionSpec
 import com.ascend.core.designsystem.sigil.SigilState
 import com.ascend.core.designsystem.sigil.StatusClassVariant
@@ -168,6 +169,14 @@ fun StatusScreen(
                 communityEnabled = CommunityFeatures.isEnabled,
                 onViewBuild = onViewBuild,
                 onAccount = onAccount,
+            )
+            Spacer(Modifier.height(20.dp))
+            // Persistent on-device storage notice below the core Status content, so existing users
+            // (who never see onboarding again) can still discover where their data lives.
+            DeviceStorageNotice(
+                containerColor = Color(0xFF10151F).copy(alpha = 0.85f),
+                borderColor = StatusPalette.label,
+                textColor = StatusPalette.infoLine,
             )
             Spacer(Modifier.height(28.dp))
         }

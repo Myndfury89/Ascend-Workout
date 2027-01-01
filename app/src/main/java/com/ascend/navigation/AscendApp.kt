@@ -86,6 +86,7 @@ fun AscendApp() {
                 }
                 composable<Workout> {
                     WorkoutScreen(
+                        onResumeWorkout = { navController.navigate(LogWorkout(workoutId = it)) },
                         onLogWorkout = { navController.navigate(LogWorkout()) },
                         onOpenTrainingGrounds = { navController.navigate(TrainingGrounds) },
                     )

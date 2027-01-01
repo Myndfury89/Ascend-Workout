@@ -76,17 +76,13 @@ data class OnboardingDraft(
         now: Long,
     ): InitialAssessment {
         val availability =
-            if (trainingDays == null && sessionDuration == null) {
-                null
-            } else {
-                Availability(
-                    trainingDays = trainingDays ?: TrainingDaysPerWeek.FLEXIBLE,
-                    sessionDuration = sessionDuration ?: SessionDuration.MIN_20_30,
-                    preferredDays = preferredDays,
-                    preferredTimeWindows = preferredWindows,
-                    restDayPreferences = restDays,
-                )
-            }
+            Availability(
+                trainingDays = trainingDays,
+                sessionDuration = sessionDuration,
+                preferredDays = preferredDays,
+                preferredTimeWindows = preferredWindows,
+                restDayPreferences = restDays,
+            ).takeUnless { it.isEmpty }
         return InitialAssessment(
             userId = userId,
             primaryGoal = primaryGoal,

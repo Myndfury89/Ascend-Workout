@@ -34,7 +34,11 @@ import com.ascend.core.model.onboarding.OnboardingState
 import com.ascend.core.model.onboarding.OnboardingStep
 import com.ascend.core.model.onboarding.PrimaryGoal
 import com.ascend.core.model.onboarding.Provenance
+import com.ascend.core.model.onboarding.SessionDuration
+import com.ascend.core.model.onboarding.TimeWindow
+import com.ascend.core.model.onboarding.TrainingDaysPerWeek
 import com.ascend.core.model.onboarding.TrainingFrequency
+import com.ascend.core.model.onboarding.Weekday
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asExecutor
@@ -521,6 +525,58 @@ class OnboardingViewModelTest {
 
         val assessment = runBlocking { onboardingRepo.getAssessment(LOCAL_USER_ID) }!!
         assertEquals(TrainingFrequency.FIVE_PLUS_WEEKLY, assessment.trainingFrequency)
+    }
+
+    @Test
+    fun `days alone do not answer the duration question on completion`() {
+        val vm = newViewModel()
+        idle()
+        vm.walkTo(OnboardingStep.COMPLETION)
+        vm.updateDraft { it.copy(trainingDays = TrainingDaysPerWeek.FLEXIBLE) }
+        vm.complete()
+        idle()
+
+        val saved = runBlocking { onboardingRepo.getAssessment(LOCAL_USER_ID) }!!.availability!!
+        assertEquals(TrainingDaysPerWeek.FLEXIBLE, saved.trainingDays)
+        assertNull(saved.sessionDuration)
+    }
+
+    @Test
+    fun `duration alone does not imply flexible days on resume`() {
+        val draft = OnboardingDraft(sessionDuration = SessionDuration.MIN_20_30)
+        val restored = resumeWith(draft)
+        assertEquals(SessionDuration.MIN_20_30, restored.sessionDuration)
+        assertNull(restored.trainingDays)
+    }
+
+    @Test
+    fun `a partial weekly schedule keeps preferences without inventing days or time`() {
+        val draft =
+            OnboardingDraft(
+                preferredDays = setOf(Weekday.MONDAY),
+                preferredWindows = setOf(TimeWindow.MORNING),
+                restDays = setOf(Weekday.FRIDAY),
+            )
+
+        val restored = resumeWith(draft)
+        assertEquals(draft.preferredDays, restored.preferredDays)
+        assertEquals(draft.preferredWindows, restored.preferredWindows)
+        assertEquals(draft.restDays, restored.restDays)
+        assertNull(restored.trainingDays)
+        assertNull(restored.sessionDuration)
+    }
+
+    private fun resumeWith(draft: OnboardingDraft): OnboardingDraft {
+        runBlocking {
+            onboardingRepo.saveState(
+                LOCAL_USER_ID,
+                OnboardingState(currentStep = OnboardingStep.TRAINING_BACKGROUND, startedAt = 1L),
+            )
+            onboardingRepo.saveAssessment(draft.toAssessment(LOCAL_USER_ID, AgeSafetyCategory.ADULT, 1L))
+        }
+        val vm = newViewModel()
+        idle()
+        return vm.uiState.value.draft
     }
 
     @Test

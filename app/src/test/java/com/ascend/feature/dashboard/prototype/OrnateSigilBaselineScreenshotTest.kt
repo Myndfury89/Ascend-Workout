@@ -93,10 +93,24 @@ class OrnateSigilBaselineScreenshotTest(
         private const val SETTLED_PLAYER_RING = 0.62f
         private const val SETTLED_CLASS_RING = 0.38f
 
+        /**
+         * The original four accent identities (Neutral + three starters). The four Pathways classes
+         * (Assassin, Fighter, Ranger, Guardian) added in PR 8 are golden-covered by
+         * `StatusClassSigilScreenshotTest`, which drives the ornate sigil per [ClassKey]; this baseline
+         * stays on the four it has recorded goldens for so PR 8 neither drifts nor adds sigil goldens.
+         */
+        private val BASELINE_VARIANTS =
+            listOf(
+                StatusClassVariant.NEUTRAL,
+                StatusClassVariant.BERSERKER,
+                StatusClassVariant.MONK,
+                StatusClassVariant.MAGE,
+            )
+
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}_{1}")
         fun params(): List<Array<Any>> =
-            StatusClassVariant.entries.flatMap { variant ->
+            BASELINE_VARIANTS.flatMap { variant ->
                 listOf(RankTier.INITIATE, RankTier.GOLD, RankTier.MYTHIC).map { arrayOf<Any>(variant, it) }
             }
     }

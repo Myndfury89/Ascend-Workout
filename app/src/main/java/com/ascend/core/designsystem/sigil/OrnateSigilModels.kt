@@ -153,12 +153,20 @@ object SigilClassStyleCatalog {
                     assemblyRhythm = 1.15f,
                     proficiencyGlyph = MedallionGlyph.ENERGY_FLOW,
                 )
+            // The four Pathways classes keep the shared Neutral line style plus their own approved
+            // proficiency glyph — identical to the styleFor(ClassKey) fallback below, so the already
+            // shipped ClassKey goldens do not drift now that their variants are non-null (PR 8).
+            StatusClassVariant.ASSASSIN -> SharedStyle.copy(proficiencyGlyph = MedallionGlyph.PRECISION_BRACKETS)
+            StatusClassVariant.FIGHTER -> SharedStyle.copy(proficiencyGlyph = MedallionGlyph.COMBAT_PULSE)
+            StatusClassVariant.RANGER -> SharedStyle.copy(proficiencyGlyph = MedallionGlyph.PURSUIT_TRAJECTORY)
+            StatusClassVariant.GUARDIAN -> SharedStyle.copy(proficiencyGlyph = MedallionGlyph.FORTITUDE_RAMPART)
             StatusClassVariant.NEUTRAL -> SharedStyle
         }
 
     /**
-     * The style for a [ClassKey]. Classes without a prototype variant (Assassin, Fighter, Ranger, Guardian) use
-     * the shared Neutral line style plus their own proficiency glyph (approved by Matt 11/21).
+     * The style for a [ClassKey]. Delegates to the matching [StatusClassVariant] style; the shared
+     * Neutral line style plus the class's own proficiency glyph (approved by Matt 11/21) is kept as a
+     * defense-in-depth fallback for any key without a variant.
      */
     fun styleFor(key: com.ascend.core.designsystem.sigil.ClassKey): SigilClassStyle =
         key.prototypeVariantOrNull()?.let(::styleFor)

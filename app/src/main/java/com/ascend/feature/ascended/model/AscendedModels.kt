@@ -24,7 +24,11 @@ enum class EvolutionStage(
     MASTERED("Mastered", "mastered"),
 }
 
-/** The seven class directions. Only [production] classes have real catalogs (berserker/monk/mage). */
+/**
+ * The seven class directions. All seven are [production] figures as of PR 8 — the three starters and
+ * the four Pathways classes (Assassin, Fighter, Ranger, Guardian). Each resolves its own imported art
+ * when supplied and otherwise falls back to the shared base body.
+ */
 enum class AscendedClass(
     val id: String,
     val displayName: String,
@@ -33,8 +37,8 @@ enum class AscendedClass(
     BERSERKER("berserker", "Berserker", true),
     MONK("monk", "Monk", true),
     MAGE("mage", "Mage", true),
-    ASSASSIN("assassin", "Assassin", false),
-    FIGHTER("fighter", "Fighter", false),
-    RANGER("ranger", "Ranger", false),
-    GUARDIAN("guardian", "Guardian", false),
+    ASSASSIN("assassin", "Assassin", true),
+    FIGHTER("fighter", "Fighter", true),
+    RANGER("ranger", "Ranger", true),
+    GUARDIAN("guardian", "Guardian", true),
 }

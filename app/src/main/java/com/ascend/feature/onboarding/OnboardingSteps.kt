@@ -317,10 +317,8 @@ fun PlanReviewStep(
     ReviewLine("Class", draft.selectedClassId?.let { pretty(it) } ?: "None")
     ReviewLine("Primary goal", draft.primaryGoal?.displayName ?: "—")
     ReviewLine("Environment", draft.environment?.let { pretty(it.name) } ?: "—")
-    ReviewLine(
-        "Schedule",
-        "${draft.trainingDays?.count?.toString() ?: "Flexible"} days · ${draft.sessionDuration?.let { durationLabel(it) } ?: "—"}",
-    )
+    val duration = draft.sessionDuration?.let { durationLabel(it) } ?: "—"
+    ReviewLine("Schedule", "${trainingDaysLabel(draft.trainingDays)} · $duration")
     Spacer(Modifier.height(16.dp))
     Text("Starting quests", color = OnboardingPalette.textPrimary, fontSize = 15.sp)
     Spacer(Modifier.height(8.dp))
@@ -347,6 +345,14 @@ fun PlanReviewStep(
         }
     }
 }
+
+private fun trainingDaysLabel(days: TrainingDaysPerWeek?): String =
+    when (days) {
+        null -> "—"
+        TrainingDaysPerWeek.FLEXIBLE -> "Flexible"
+        TrainingDaysPerWeek.ONE -> "1 day"
+        else -> "${days.count} days"
+    }
 
 @Composable
 private fun ReviewLine(

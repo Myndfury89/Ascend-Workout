@@ -1,6 +1,7 @@
 package com.ascend.feature.onboarding
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import com.ascend.core.designsystem.theme.AscendTheme
 import com.ascend.core.model.onboarding.PrimaryGoal
+import com.ascend.core.model.onboarding.TrainingDaysPerWeek
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -116,6 +118,19 @@ class OnboardingRenderTest {
         }
         compose.onNodeWithText("Import my training history").assertIsDisplayed()
         compose.onAllNodesWithText("import isn't available", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `the review distinguishes unanswered days from choosing flexible`() {
+        val draft = mutableStateOf(OnboardingDraft())
+        compose.setContent { AscendTheme { PlanReviewStep(draft.value, null) } }
+        compose.onNodeWithText("— · —").assertExists()
+        compose.onNodeWithText("Flexible", substring = true).assertDoesNotExist()
+
+        compose.runOnIdle { draft.value = draft.value.copy(trainingDays = TrainingDaysPerWeek.FLEXIBLE) }
+        compose.onNodeWithText("Flexible · —").assertExists()
+        compose.runOnIdle { draft.value = draft.value.copy(trainingDays = TrainingDaysPerWeek.ONE) }
+        compose.onNodeWithText("1 day · —").assertExists()
     }
 
     @Test

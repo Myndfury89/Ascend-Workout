@@ -35,9 +35,10 @@ data class ActiveQuest(val questId: String)
 @Serializable
 data object TrainingGrounds
 
-// Log-workout flow pushed on top of the Workout tab.
+// Log-workout flow pushed on top of the Workout tab. The optional exerciseId preselects a movement
+// in the picker (set when entered from Training Grounds); the FAB path passes null.
 @Serializable
-data object LogWorkout
+data class LogWorkout(val exerciseId: String? = null, val workoutId: String? = null)
 
 // Read-only Build Analysis (Build Characteristics + Class Affinity), pushed from the Status tab.
 @Serializable

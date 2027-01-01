@@ -1,5 +1,8 @@
+@file:Suppress("FunctionNaming")
+
 package com.ascend.feature.workouts
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -30,9 +33,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +57,30 @@ import com.ascend.core.model.Exercise
 import com.ascend.core.model.WorkoutSet
 
 @Composable
+private fun DraftActions(
+    onSave: () -> Unit,
+    onDiscard: () -> Unit,
+) {
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        TextButton(onClick = onSave) { Text(stringResource(R.string.workout_save)) }
+        TextButton(onClick = { confirming = true }) { Text(stringResource(R.string.workout_discard)) }
+    }
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text(stringResource(R.string.workout_confirm_discard)) },
+            confirmButton = {
+                TextButton(onClick = onDiscard) { Text(stringResource(R.string.workout_discard)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.workout_keep)) }
+            },
+        )
+    }
+}
+
+@Composable
 fun LogWorkoutScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -59,26 +88,30 @@ fun LogWorkoutScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val weightUnit by viewModel.weightUnit.collectAsStateWithLifecycle()
+    LaunchedEffect(state.closed) {
+        if (state.closed) onBack()
+    }
+    if (!state.ready) return
+    BackHandler(enabled = state.completion == null) { viewModel.saveForLater() }
     LogWorkoutContent(
         weightUnit = weightUnit,
         onWeightUnitChange = viewModel::setWeightUnit,
         state = state,
-        onBack = onBack,
+        onBack = viewModel::saveForLater,
+        onDiscard = viewModel::discard,
         onTitleChange = viewModel::setTitle,
         onDifficultyChange = viewModel::setDifficulty,
         onAddSet = viewModel::addSet,
         onDeleteSet = viewModel::deleteSet,
         onFinish = viewModel::finish,
-        onDismissCompletion = {
-            viewModel.dismissCompletion()
-            onBack()
-        },
+        onDismissCompletion = onBack,
         modifier = modifier,
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
+@Suppress("LongParameterList", "LongMethod")
 internal fun LogWorkoutContent(
     state: LogWorkoutUiState,
     onBack: () -> Unit,
@@ -91,6 +124,7 @@ internal fun LogWorkoutContent(
     modifier: Modifier = Modifier,
     weightUnit: WeightUnit = WeightUnit.KILOGRAMS,
     onWeightUnitChange: (WeightUnit) -> Unit = {},
+    onDiscard: () -> Unit = {},
 ) {
     Column(
         modifier =
@@ -139,7 +173,12 @@ internal fun LogWorkoutContent(
         )
 
         Spacer(Modifier.height(20.dp))
-        AddSetSection(exercises = state.exercises, weightUnit = weightUnit, onAddSet = onAddSet)
+        AddSetSection(
+            exercises = state.exercises,
+            preselectedExerciseId = state.preselectedExerciseId,
+            weightUnit = weightUnit,
+            onAddSet = onAddSet,
+        )
 
         if (state.sets.isNotEmpty()) {
             Spacer(Modifier.height(20.dp))
@@ -156,6 +195,9 @@ internal fun LogWorkoutContent(
             enabled = state.canFinish,
             modifier = Modifier.fillMaxWidth(),
         )
+        if (state.hasDraft) {
+            DraftActions(onBack, onDiscard)
+        }
         Spacer(Modifier.height(24.dp))
     }
 
@@ -182,36 +224,67 @@ internal fun LogWorkoutContent(
     }
 }
 
+// PascalCase is the Compose convention, and this form was already a baselined long method; the
+// detekt baseline is not edited here (the signature change for the search/preselect broke its match).
+@Suppress("FunctionNaming", "LongMethod")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddSetSection(
     exercises: List<Exercise>,
+    preselectedExerciseId: String?,
     weightUnit: WeightUnit,
     onAddSet: (Exercise, Int, Double?) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var selected by remember(exercises) { mutableStateOf(exercises.firstOrNull()) }
+    // The route exercise (else the catalog default) seeds both the confirmed pick and the field text.
+    // Both are keyed on the catalog and route only, so an unrelated recomposition never discards an
+    // in-progress edit or silently rebuilds the selection.
+    val preselected =
+        remember(exercises, preselectedExerciseId) {
+            resolvePreselectedExercise(exercises, preselectedExerciseId)
+        }
+    // The picker field doubles as a search box: typing filters by name or category. `selected` is the
+    // exercise a set is actually logged against; it is only ever set by an explicit pick (or the
+    // initial preselection) and is cleared the moment the field is edited.
+    var selected by remember(exercises, preselectedExerciseId) { mutableStateOf(preselected) }
+    var search by remember(exercises, preselectedExerciseId) { mutableStateOf(preselected?.name.orEmpty()) }
     var valueText by remember { mutableStateOf("") }
     var weightText by remember { mutableStateOf("") }
 
     Text(stringResource(R.string.workout_add_set), style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(8.dp))
 
+    // Show the full list when the field still holds the current selection; otherwise filter by text.
+    val filtered = if (search == selected?.name) exercises else filterLogExercises(exercises, search)
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
-            value = selected?.name ?: stringResource(R.string.workout_pick_exercise),
-            onValueChange = {},
-            readOnly = true,
+            value = search,
+            onValueChange = {
+                // Editing the field invalidates the prior pick immediately — even if the same name is
+                // typed back or the query is cleared, the text no longer stands for a chosen exercise.
+                // A fresh explicit pick from the menu is required before a set can be added, and any
+                // weight typed for the previous exercise is dropped so it cannot be logged unseen.
+                if (selected != null) weightText = ""
+                selected = null
+                search = it
+                expanded = true
+            },
             label = { Text(stringResource(R.string.workout_exercise_label)) },
+            placeholder = { Text(stringResource(R.string.workout_pick_exercise)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryEditable),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            exercises.forEach { exercise ->
+            filtered.forEach { exercise ->
                 DropdownMenuItem(
                     text = { Text("${exercise.name}  ·  ${exercise.category}") },
                     onClick = {
+                        // An explicit (re)pick. Reselecting the same exercise is honoured; dropping
+                        // weight when the exercise actually changes keeps a prior exercise's weight
+                        // from carrying over to a different one.
+                        if (selected?.id != exercise.id) weightText = ""
                         selected = exercise
+                        search = exercise.name
                         expanded = false
                     },
                 )
@@ -251,11 +324,30 @@ private fun AddSetSection(
         onClick = {
             val ex = exercise ?: return@QuickProgressButton
             val v = parsedValue ?: return@QuickProgressButton
-            onAddSet(ex, v, weightText.toDoubleOrNull())
+            // Only a weighted exercise contributes weight; never forward a value whose field is hidden.
+            onAddSet(ex, v, if (weighted) weightText.toDoubleOrNull() else null)
             valueText = ""
             weightText = ""
         },
     )
+}
+
+/** The exercise to preselect: the one matching [exerciseId], else the first in the catalog. */
+internal fun resolvePreselectedExercise(
+    exercises: List<Exercise>,
+    exerciseId: String?,
+): Exercise? = exercises.firstOrNull { it.id == exerciseId } ?: exercises.firstOrNull()
+
+/** Filter the picker by name or category, case-insensitive. A blank query returns everything. */
+internal fun filterLogExercises(
+    exercises: List<Exercise>,
+    query: String,
+): List<Exercise> {
+    val needle = query.trim().lowercase()
+    if (needle.isEmpty()) return exercises
+    return exercises.filter {
+        it.name.lowercase().contains(needle) || it.category.lowercase().contains(needle)
+    }
 }
 
 @Composable

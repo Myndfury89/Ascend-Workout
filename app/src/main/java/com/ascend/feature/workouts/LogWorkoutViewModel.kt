@@ -79,6 +79,9 @@ class LogWorkoutViewModel
         private val userId = MutableStateFlow<String?>(null)
         private var workoutId: String? = savedStateHandle["draftId"] ?: route.workoutId
         private var resumed = workoutId != null
+
+        // Sets logged before this resume; null for a workout that was never left.
+        private var setsBeforeBreak: Set<String>? = null
         private val editor = MutableStateFlow(LogWorkoutUiState(preselectedExerciseId = route.exerciseId))
         private val writes = Mutex()
 
@@ -105,6 +108,7 @@ class LogWorkoutViewModel
                     editor.value = editor.value.copy(ready = true)
                 } else {
                     val draft = workoutRepository.getWorkout(id)
+                    setsBeforeBreak = draft?.sets.orEmpty().map { it.id }.toSet()
                     editor.value =
                         if (draft?.userId == uid && draft.status == WorkoutStatus.IN_PROGRESS) {
                             LogWorkoutUiState(
@@ -168,6 +172,11 @@ class LogWorkoutViewModel
             edit {
                 if (editor.value.sets.any { it.id == setId } && workoutRepository.deleteSet(setId)) {
                     refreshSets()
+                    // With no set left from after the break, the next one would be timed from before it
+                    // and count the time away. Treat it as the first set after resuming again.
+                    setsBeforeBreak?.let { before ->
+                        if (editor.value.sets.all { it.id in before }) resumed = true
+                    }
                 }
             }
 

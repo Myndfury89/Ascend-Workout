@@ -71,7 +71,7 @@ class LogWorkoutPickerSelectionTest {
                     onBack = {},
                     onTitleChange = {},
                     onDifficultyChange = {},
-                    onAddSet = { ex, v, w -> added += Added(ex.id, v, w) },
+                    onAddSet = { ex, v, w, _ -> added += Added(ex.id, v, w) },
                     onDeleteSet = {},
                     onFinish = {},
                     onDismissCompletion = {},

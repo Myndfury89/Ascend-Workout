@@ -1,10 +1,12 @@
 // Composable functions are PascalCase by Compose convention; the detekt baseline is not edited here.
-@file:Suppress("FunctionNaming", "LongParameterList")
+@file:Suppress("FunctionNaming", "LongParameterList", "MagicNumber")
 
 package com.ascend.feature.workouts
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,8 +30,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -77,7 +84,11 @@ internal fun WorkoutTabContent(
     realm: RealmDefinition = RealmCatalog.realmForLevel(1),
     lowPerformance: Boolean = false,
 ) {
+    var battleVisible by remember { mutableStateOf(false) }
     Box(modifier = modifier.fillMaxSize()) {
+        if (battleVisible) {
+            BossBattleBottomGlow()
+        }
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         ) {
@@ -88,7 +99,12 @@ internal fun WorkoutTabContent(
             if (!state.isLoading) {
                 item {
                     Spacer(Modifier.height(12.dp))
-                    PersonalBattle(state, realm = realm, lowPerformance = lowPerformance)
+                    PersonalBattle(
+                        state,
+                        realm = realm,
+                        lowPerformance = lowPerformance,
+                        onBattleVisible = { battleVisible = it },
+                    )
                 }
             }
             if (!state.isLoading && state.workouts.isEmpty()) {
@@ -120,6 +136,24 @@ internal fun WorkoutTabContent(
                     .padding(16.dp),
         )
     }
+}
+
+private val BossGlowMid = Color(0x66C81E1E)
+private val BossGlowDeep = Color(0x99A31414)
+
+@Composable
+private fun BoxScope.BossBattleBottomGlow() {
+    Box(
+        Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .height(140.dp)
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color.Transparent, BossGlowMid, BossGlowDeep),
+                ),
+            ),
+    )
 }
 
 private const val TRAINING_GROUNDS_TITLE = "Training Grounds"

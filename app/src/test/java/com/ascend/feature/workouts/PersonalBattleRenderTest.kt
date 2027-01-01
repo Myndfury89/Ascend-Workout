@@ -54,12 +54,15 @@ class PersonalBattleRenderTest {
         }
 
         compose.onAllNodesWithContentDescription("The Dormant").onFirst().assertIsDisplayed()
+        compose.onNodeWithContentDescription(BOSS_BATTLE_HEADER).assertIsDisplayed()
         compose.onNodeWithText("1000/1000 HP").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Trial 1 of 20").assertIsDisplayed()
+        compose.onNodeWithText("Complete 1 workout").assertIsDisplayed()
+        compose.onNodeWithText("Workouts").assertIsDisplayed()
         compose.onNodeWithContentDescription(BOSS_STARTER_TITLE).assertIsDisplayed()
         compose.onNodeWithText(BOSS_STARTER_GOAL).assertIsDisplayed()
         compose.onNodeWithText("Start starter trial").assertIsDisplayed()
         compose.onNodeWithText("Recommended from level 5. Guidance only.").assertIsDisplayed()
+        compose.onNodeWithText("Trial 1 of 20").assertDoesNotExist()
     }
 
     @Test
@@ -83,9 +86,11 @@ class PersonalBattleRenderTest {
         }
 
         compose.onAllNodesWithContentDescription("The Dormant").onFirst().assertIsDisplayed()
+        compose.onNodeWithContentDescription(BOSS_BATTLE_HEADER).assertIsDisplayed()
         compose.onNodeWithText("1000/1000 HP").assertIsDisplayed()
         compose.onNodeWithText(BOSS_STARTER_GOAL).assertIsDisplayed()
         compose.onNodeWithText("Start starter trial").assertIsDisplayed()
+        compose.onNodeWithText("Trial 1 of 20").assertDoesNotExist()
     }
 
     @Test
@@ -122,6 +127,32 @@ class PersonalBattleRenderTest {
         compose.onNodeWithText("Start starter trial").assertIsDisplayed()
         assertNull(store.readTrial())
         assertEquals(0, store.index())
+    }
+
+    @Test
+    fun `cleared bosses leave the normal workouts screen with no total`() {
+        val player = "cleared-player"
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences(BossTrialStore.prefsName(player), Context.MODE_PRIVATE)
+        prefs.edit().clear().putInt("index", AdaptiveBoss.names.size).apply()
+        compose.setContent {
+            AscendTheme(darkTheme = true) {
+                CompositionLocalProvider(LocalMotionSpec provides MotionSpec.Reduced) {
+                    WorkoutTabContent(
+                        state = WorkoutsUiState(isLoading = false, workouts = emptyList(), player = player, level = 1),
+                        onResumeWorkout = {},
+                        onLogWorkout = {},
+                        onOpenTrainingGrounds = {},
+                        realm = RealmCatalog.realmForLevel(1),
+                        lowPerformance = true,
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithContentDescription(BOSS_BATTLE_HEADER).assertDoesNotExist()
+        compose.onNodeWithText("All 20 adversaries defeated").assertDoesNotExist()
+        compose.onNodeWithText("Training Grounds").assertIsDisplayed()
     }
 
     private fun clearBossPrefs(player: String) {

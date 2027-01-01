@@ -34,19 +34,19 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.ascend.core.designsystem.motion.LocalMotionSpec
-import com.ascend.core.designsystem.theme.StatusPalette
 import kotlin.math.sin
 
-internal val BossHeroSize = 300.dp
-private val EmberCore = Color(0xFFFFB15A)
-private val EmberMid = StatusPalette.ember
-private val EmberDeep = Color(0xFF8E1E16)
-private val RingGold = Color(0xFFE6B15A)
+internal val BossHeroSize = 340.dp
+private val EmberCore = Color(0xFFFFF3C4)
+private val EmberHot = Color(0xFFFF9A3C)
+private val EmberMid = Color(0xFFFF5A2A)
+private val EmberDeep = Color(0xFFE02418)
+private val RingBright = Color(0xFFFFE0A0)
 private val RingHot = Color(0xFFFF6A3D)
 
 /**
- * Hero portrait for the boss card. The near-black art is not recolored. A warm ember
- * backlight and thin ring arcs sit behind it so the silhouette reads on the cold realm.
+ * Hero portrait for the boss card. The near-black art is not recolored. A bright
+ * warm-to-red disc, ring stroke, and outer bloom sit behind it so the silhouette reads.
  */
 @Composable
 internal fun BossPortrait(
@@ -62,18 +62,19 @@ internal fun BossPortrait(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
     ) {
-        val shrink = if (fontScale >= 1.3f) 0.86f else 1f
+        val shrink = if (fontScale >= 1.3f) 0.88f else 1f
         val side = min(maxWidth, BossHeroSize) * shrink
+        val bloom = side * 1.22f
         Box(
-            modifier = Modifier.fillMaxWidth().height(side + 16.dp),
+            modifier = Modifier.fillMaxWidth().height(bloom + 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(Modifier.size(side)) { drawEmberBacklight(pulse) }
+            Canvas(Modifier.size(bloom)) { drawBrightMedallion(pulse) }
             Image(
                 painter = painterResource(BossPortraitCatalog.drawableForIndex(index)),
                 contentDescription = bossName,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.size(side * 0.92f).padding(4.dp),
+                modifier = Modifier.size(side * 0.90f).padding(2.dp),
             )
         }
     }
@@ -91,47 +92,59 @@ private fun rememberBossGlowPulse(lowPerformance: Boolean): Float {
         label = "bossGlowPulse",
     )
     if (!animate) return 1f
-    return 0.82f + 0.18f * ((sin(t * Math.PI * 2).toFloat() + 1f) / 2f)
+    return 0.88f + 0.12f * ((sin(t * Math.PI * 2).toFloat() + 1f) / 2f)
 }
 
-private fun DrawScope.drawEmberBacklight(pulse: Float) {
+private fun DrawScope.drawBrightMedallion(pulse: Float) {
     val center = Offset(size.width / 2f, size.height / 2f)
-    val radius = size.minDimension / 2f
+    val bloomRadius = size.minDimension / 2f
+    val disc = bloomRadius * 0.78f
     drawCircle(
         brush =
             Brush.radialGradient(
                 colors =
                     listOf(
-                        EmberCore.copy(alpha = 0.55f * pulse),
-                        EmberMid.copy(alpha = 0.38f * pulse),
-                        EmberDeep.copy(alpha = 0.22f * pulse),
+                        EmberDeep.copy(alpha = 0.42f * pulse),
+                        EmberMid.copy(alpha = 0.22f * pulse),
                         Color.Transparent,
                     ),
                 center = center,
-                radius = radius,
+                radius = bloomRadius,
             ),
-        radius = radius,
+        radius = bloomRadius,
         center = center,
     )
-    val ring = radius * 0.78f
+    drawCircle(
+        brush =
+            Brush.radialGradient(
+                colors =
+                    listOf(
+                        EmberCore.copy(alpha = 0.98f * pulse),
+                        EmberHot.copy(alpha = 0.96f * pulse),
+                        EmberMid.copy(alpha = 0.92f * pulse),
+                        EmberDeep.copy(alpha = 0.88f * pulse),
+                    ),
+                center = center,
+                radius = disc,
+            ),
+        radius = disc,
+        center = center,
+    )
+    drawCircle(
+        color = RingBright.copy(alpha = 0.95f * pulse),
+        radius = disc,
+        center = center,
+        style = Stroke(width = 3.4f, cap = StrokeCap.Round),
+    )
+    val ring = disc * 0.86f
     drawArc(
-        color = RingGold.copy(alpha = 0.85f * pulse),
+        color = RingHot.copy(alpha = 0.8f * pulse),
         startAngle = 200f,
         sweepAngle = 140f,
         useCenter = false,
         topLeft = Offset(center.x - ring, center.y - ring),
         size = Size(ring * 2f, ring * 2f),
-        style = Stroke(width = 2.2f, cap = StrokeCap.Round),
-    )
-    val inner = radius * 0.68f
-    drawArc(
-        color = RingHot.copy(alpha = 0.7f * pulse),
-        startAngle = 20f,
-        sweepAngle = 110f,
-        useCenter = false,
-        topLeft = Offset(center.x - inner, center.y - inner),
-        size = Size(inner * 2f, inner * 2f),
-        style = Stroke(width = 1.6f, cap = StrokeCap.Round),
+        style = Stroke(width = 2f, cap = StrokeCap.Round),
     )
 }
 

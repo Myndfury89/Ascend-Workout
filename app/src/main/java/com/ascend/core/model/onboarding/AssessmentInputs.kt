@@ -158,14 +158,19 @@ data class AbilitySnapshot(
 
 /** When and how often the user can train. The initial plan must fit within this. */
 data class Availability(
-    val trainingDays: TrainingDaysPerWeek = TrainingDaysPerWeek.FLEXIBLE,
-    val sessionDuration: SessionDuration = SessionDuration.MIN_20_30,
+    val trainingDays: TrainingDaysPerWeek? = null,
+    val sessionDuration: SessionDuration? = null,
     val preferredDays: Set<Weekday> = emptySet(),
     val preferredTimeWindows: Set<TimeWindow> = emptySet(),
     val restDayPreferences: Set<Weekday> = emptySet(),
 ) {
-    /** Effective number of training days to plan for; FLEXIBLE assumes a conservative 3. */
-    val effectiveTrainingDays: Int get() = trainingDays.count ?: FLEXIBLE_DEFAULT_DAYS
+    val isEmpty: Boolean
+        get() =
+            trainingDays == null && sessionDuration == null && preferredDays.isEmpty() &&
+                preferredTimeWindows.isEmpty() && restDayPreferences.isEmpty()
+
+    /** Use a conservative plan for missing days without storing it as a player answer. */
+    val effectiveTrainingDays: Int get() = trainingDays?.count ?: FLEXIBLE_DEFAULT_DAYS
 
     private companion object {
         const val FLEXIBLE_DEFAULT_DAYS = 3

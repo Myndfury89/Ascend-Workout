@@ -42,7 +42,6 @@ import com.ascend.core.designsystem.neon.NeonViolet
 import com.ascend.core.designsystem.neon.RuneBand
 import com.ascend.core.designsystem.textanim.RequiemDisplayTitle
 import com.ascend.core.model.onboarding.OnboardingStep
-import com.ascend.core.model.onboarding.TrainingFrequency
 import kotlinx.coroutines.delay
 
 @Composable
@@ -96,7 +95,7 @@ private fun StepScaffold(
                 BasicProfileStep(draft, viewModel::updateDraft, viewModel::selectAgeRange)
                 PhysiologyLimitationsStep(draft, viewModel::updateDraft)
             }
-            OnboardingStep.TRAINING_BACKGROUND -> TrainingHistoryStep(draft, viewModel::updateDraft)
+            OnboardingStep.TRAINING_BACKGROUND -> TrainingHistoryStep(draft, state.importAvailable, viewModel::updateDraft)
             OnboardingStep.ABILITY_SNAPSHOT -> {
                 NeonBracketLabel("Benchmarks")
                 BenchmarkStep(draft, viewModel::updateDraft)
@@ -106,41 +105,48 @@ private fun StepScaffold(
     }
 }
 
+/**
+ * How the user begins. The choice drives navigation only — it is stored as [OnboardingDraft.entryPath]
+ * and never recorded as a training frequency, because picking a path says nothing about how often the
+ * user trains. Import is listed only when [importAvailable]; when it is not, the step honestly directs
+ * to manual entry rather than offering an import action that cannot run.
+ */
 @Composable
-private fun TrainingHistoryStep(
+internal fun TrainingHistoryStep(
     draft: OnboardingDraft,
+    importAvailable: Boolean,
     onDraft: ((OnboardingDraft) -> OnboardingDraft) -> Unit,
 ) {
     NeonBracketLabel("History")
-    OnboardingHint("Import is offered only when an existing local path is available. No new import service is added.")
-    SingleChoice(
-        options = listOf("Import my training history", "Enter my current abilities", "I'm just starting"),
-        selected =
-            when (draft.trainingFrequency) {
-                TrainingFrequency.FIVE_PLUS_WEEKLY -> "Import my training history"
-                TrainingFrequency.THREE_TO_FOUR_WEEKLY -> "Enter my current abilities"
-                TrainingFrequency.NEW_OR_RETURNING -> "I'm just starting"
-                else -> null
-            },
-        label = { it },
-    ) { choice ->
-        val frequency =
-            when (choice) {
-                "Import my training history" -> TrainingFrequency.FIVE_PLUS_WEEKLY
-                "Enter my current abilities" -> TrainingFrequency.THREE_TO_FOUR_WEEKLY
-                else -> TrainingFrequency.NEW_OR_RETURNING
-            }
-        onDraft { it.copy(trainingFrequency = frequency) }
-    }
-    if (draft.trainingFrequency == TrainingFrequency.FIVE_PLUS_WEEKLY) {
+    val options =
+        buildList {
+            if (importAvailable) add(OnboardingEntryPath.IMPORT)
+            add(OnboardingEntryPath.MANUAL)
+            add(OnboardingEntryPath.START_FRESH)
+        }
+    if (!importAvailable) {
         OnboardingHint(
-            "Training-history import is not connected in this build. You can enter current abilities or start fresh.",
+            "Training-history import isn't available in this build. Enter your current abilities or start fresh instead.",
         )
     }
-    if (draft.trainingFrequency == TrainingFrequency.THREE_TO_FOUR_WEEKLY) {
+    SingleChoice(
+        options = options,
+        selected = draft.entryPath,
+        label = ::entryPathLabel,
+    ) { choice ->
+        onDraft { it.copy(entryPath = choice) }
+    }
+    if (draft.entryPath == OnboardingEntryPath.MANUAL) {
         AbilitySnapshotStep(draft, onDraft)
     }
 }
+
+private fun entryPathLabel(path: OnboardingEntryPath): String =
+    when (path) {
+        OnboardingEntryPath.IMPORT -> "Import my training history"
+        OnboardingEntryPath.MANUAL -> "Enter my current abilities"
+        OnboardingEntryPath.START_FRESH -> "I'm just starting"
+    }
 
 @Composable
 private fun BenchmarkStep(

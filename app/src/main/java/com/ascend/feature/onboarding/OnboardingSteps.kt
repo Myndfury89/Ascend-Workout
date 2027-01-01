@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ascend.core.designsystem.component.DeviceStorageNotice
 import com.ascend.core.designsystem.component.WeightUnitSelector
 import com.ascend.core.model.onboarding.ActivityDomain
 import com.ascend.core.model.onboarding.ActivityPreference
@@ -81,28 +82,13 @@ fun BasicProfileStep(
     onDraft: ((OnboardingDraft) -> OnboardingDraft) -> Unit,
     onAge: (AgeRange) -> Unit,
 ) {
-    FieldBlock("Display name") {
-        var name by remember { mutableStateOf(draft.displayName) }
-        OutlinedTextField(
-            value = name,
-            onValueChange = {
-                name = it
-                onDraft { d -> d.copy(displayName = it) }
-            },
-            label = { Text("What should we call you?") },
-            singleLine = true,
-            colors =
-                OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = OnboardingPalette.textPrimary,
-                    unfocusedTextColor = OnboardingPalette.textPrimary,
-                    focusedBorderColor = OnboardingPalette.accent,
-                    unfocusedBorderColor = OnboardingPalette.cardBorder,
-                    focusedLabelColor = OnboardingPalette.accent,
-                    unfocusedLabelColor = OnboardingPalette.textMuted,
-                ),
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    DeviceStorageNotice(
+        containerColor = OnboardingPalette.card,
+        borderColor = OnboardingPalette.cardBorder,
+        textColor = OnboardingPalette.textMuted,
+    )
+    Spacer(Modifier.height(16.dp))
+    DisplayNameField(draft, onDraft)
     FieldBlock("Age range") {
         OnboardingHint("We store only a general age band — never your birthday.")
         SingleChoice(AgeRange.entries.toList(), draft.ageRange, ::ageLabel) { onAge(it) }
@@ -151,6 +137,36 @@ private fun ageLabel(range: AgeRange): String =
         AgeRange.AGE_50_PLUS -> "50+"
         AgeRange.PREFER_NOT_TO_SAY -> "Prefer not to say"
     }
+
+@Suppress("FunctionNaming") // Compose UI functions use PascalCase.
+@Composable
+private fun DisplayNameField(
+    draft: OnboardingDraft,
+    onDraft: ((OnboardingDraft) -> OnboardingDraft) -> Unit,
+) {
+    FieldBlock("Display name") {
+        var name by remember { mutableStateOf(draft.displayName) }
+        OutlinedTextField(
+            value = name,
+            onValueChange = {
+                name = it
+                onDraft { d -> d.copy(displayName = it) }
+            },
+            label = { Text("What should we call you?") },
+            singleLine = true,
+            colors =
+                OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = OnboardingPalette.textPrimary,
+                    unfocusedTextColor = OnboardingPalette.textPrimary,
+                    focusedBorderColor = OnboardingPalette.accent,
+                    unfocusedBorderColor = OnboardingPalette.cardBorder,
+                    focusedLabelColor = OnboardingPalette.accent,
+                    unfocusedLabelColor = OnboardingPalette.textMuted,
+                ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
 
 @Composable
 fun GoalsStep(
@@ -328,10 +344,8 @@ fun PlanReviewStep(
     ReviewLine("Class", draft.selectedClassId?.let { pretty(it) } ?: "None")
     ReviewLine("Primary goal", draft.primaryGoal?.displayName ?: "—")
     ReviewLine("Environment", draft.environment?.let { pretty(it.name) } ?: "—")
-    ReviewLine(
-        "Schedule",
-        "${draft.trainingDays?.count?.toString() ?: "Flexible"} days · ${draft.sessionDuration?.let { durationLabel(it) } ?: "—"}",
-    )
+    val duration = draft.sessionDuration?.let { durationLabel(it) } ?: "—"
+    ReviewLine("Schedule", "${trainingDaysLabel(draft.trainingDays)} · $duration")
     Spacer(Modifier.height(16.dp))
     Text("Starting quests", color = OnboardingPalette.textPrimary, fontSize = 15.sp)
     Spacer(Modifier.height(8.dp))
@@ -358,6 +372,14 @@ fun PlanReviewStep(
         }
     }
 }
+
+private fun trainingDaysLabel(days: TrainingDaysPerWeek?): String =
+    when (days) {
+        null -> "—"
+        TrainingDaysPerWeek.FLEXIBLE -> "Flexible"
+        TrainingDaysPerWeek.ONE -> "1 day"
+        else -> "${days.count} days"
+    }
 
 @Composable
 private fun ReviewLine(

@@ -28,6 +28,15 @@ import com.ascend.core.model.onboarding.TrainingFrequency
 import com.ascend.core.model.onboarding.Weekday
 
 /**
+ * How the user chooses to begin the assessment on the Training history step. This is a UI navigation
+ * choice only — it decides which sub-content to show (import vs. manual benchmarks vs. nothing) and is
+ * deliberately NOT a [TrainingFrequency] answer. Picking "Enter my current abilities" says nothing
+ * about how often someone trains, so it must never be mapped onto, or inferred from, training
+ * frequency. It is held in the draft but never written into the persisted [InitialAssessment].
+ */
+enum class OnboardingEntryPath { IMPORT, MANUAL, START_FRESH }
+
+/**
  * The in-progress onboarding answers. Weight is held canonically in kilograms (converted at the
  * input boundary); [weightUnit] is display-only. Nothing here is verified — it becomes a
  * [Provenance.SELF_REPORTED] [InitialAssessment] on completion.
@@ -58,6 +67,8 @@ data class OnboardingDraft(
     val limitations: Set<Limitation> = emptySet(),
     val safetyAcknowledged: Boolean = false,
     val selectedClassId: String? = null,
+    /** UI navigation choice for the Training history step; never persisted as training frequency. */
+    val entryPath: OnboardingEntryPath? = null,
 ) {
     fun toAssessment(
         userId: String,
@@ -65,17 +76,13 @@ data class OnboardingDraft(
         now: Long,
     ): InitialAssessment {
         val availability =
-            if (trainingDays == null && sessionDuration == null) {
-                null
-            } else {
-                Availability(
-                    trainingDays = trainingDays ?: TrainingDaysPerWeek.FLEXIBLE,
-                    sessionDuration = sessionDuration ?: SessionDuration.MIN_20_30,
-                    preferredDays = preferredDays,
-                    preferredTimeWindows = preferredWindows,
-                    restDayPreferences = restDays,
-                )
-            }
+            Availability(
+                trainingDays = trainingDays,
+                sessionDuration = sessionDuration,
+                preferredDays = preferredDays,
+                preferredTimeWindows = preferredWindows,
+                restDayPreferences = restDays,
+            ).takeUnless { it.isEmpty }
         return InitialAssessment(
             userId = userId,
             primaryGoal = primaryGoal,
@@ -142,6 +149,12 @@ data class OnboardingUiState(
     val awakeClassIds: Set<String> = emptySet(),
     val plan: InitialQuestPlan? = null,
     val completed: Boolean = false,
+    /**
+     * Whether a real training-history import path is wired up. No import service exists in this build,
+     * so this stays false and the Training history step honestly directs the user to manual entry
+     * instead of offering an import action that cannot run.
+     */
+    val importAvailable: Boolean = false,
 ) {
     /** The ordered content steps shown in the progress indicator (Welcome/Completion excluded). */
     val progressSteps: List<OnboardingStep>

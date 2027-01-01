@@ -4,10 +4,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -15,6 +18,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import com.ascend.core.designsystem.theme.AscendTheme
 import com.ascend.core.model.onboarding.PrimaryGoal
+import com.ascend.core.model.onboarding.TrainingDaysPerWeek
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -93,6 +97,45 @@ class OnboardingRenderTest {
             }
         }
         compose.onNodeWithText("Equipment & environment").assertIsDisplayed()
+    }
+
+    @Test
+    fun `training history omits import and honestly directs to manual when import is unavailable`() {
+        compose.setContent {
+            AscendTheme {
+                TrainingHistoryStep(draft = OnboardingDraft(), importAvailable = false, onDraft = {})
+            }
+        }
+        // The two honest, available paths are offered...
+        compose.onNodeWithText("Enter my current abilities").assertIsDisplayed()
+        compose.onNodeWithText("I'm just starting").assertIsDisplayed()
+        // ...but import is not presented as a working action, and the user is directed to manual entry.
+        compose.onAllNodesWithText("Import my training history").assertCountEquals(0)
+        compose.onNodeWithText("import isn't available", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `training history offers import only when it is available`() {
+        compose.setContent {
+            AscendTheme {
+                TrainingHistoryStep(draft = OnboardingDraft(), importAvailable = true, onDraft = {})
+            }
+        }
+        compose.onNodeWithText("Import my training history").assertIsDisplayed()
+        compose.onAllNodesWithText("import isn't available", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `the review distinguishes unanswered days from choosing flexible`() {
+        val draft = mutableStateOf(OnboardingDraft())
+        compose.setContent { AscendTheme { PlanReviewStep(draft.value, null) } }
+        compose.onNodeWithText("— · —").assertExists()
+        compose.onNodeWithText("Flexible", substring = true).assertDoesNotExist()
+
+        compose.runOnIdle { draft.value = draft.value.copy(trainingDays = TrainingDaysPerWeek.FLEXIBLE) }
+        compose.onNodeWithText("Flexible · —").assertExists()
+        compose.runOnIdle { draft.value = draft.value.copy(trainingDays = TrainingDaysPerWeek.ONE) }
+        compose.onNodeWithText("1 day · —").assertExists()
     }
 
     @Test

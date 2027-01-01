@@ -213,7 +213,10 @@ class OnboardingViewModel
             if (state.ageIneligible || state.completed) return
             val now = System.currentTimeMillis()
             val category = state.ageSafetyCategory
-            val draft = withPreservedDefaults(state.draft)
+            // Persist exactly what the user answered. Unanswered goal/environment/schedule/frequency
+            // stay null — the plan + affinity generators supply their own conservative fallbacks
+            // internally, so no fabricated default is ever written into the user's assessment record.
+            val draft = state.draft
             playerRepository.ensureLocalPlayer(draft.displayName.ifBlank { "Hunter" })
             onboardingRepository.saveDisplayName(userId, draft.displayName.ifBlank { "Hunter" })
             playerRepository.setWeightUnit(userId, draft.weightUnit)
@@ -337,7 +340,7 @@ class OnboardingViewModel
                         else -> null
                     }
                 OnboardingStep.TRAINING_BACKGROUND ->
-                    if (d.trainingFrequency == null) "Choose how you want to begin." else null
+                    if (d.entryPath == null) "Choose how you want to begin." else null
                 OnboardingStep.EQUIPMENT_ENVIRONMENT -> if (d.environment == null) "Select where you'll train." else null
                 OnboardingStep.AVAILABILITY ->
                     when {
@@ -382,17 +385,6 @@ private fun previousAssessmentStep(current: OnboardingStep): OnboardingStep? =
         OnboardingStep.COMPLETION -> OnboardingStep.ABILITY_SNAPSHOT
         else -> null
     }
-
-private fun withPreservedDefaults(draft: OnboardingDraft): OnboardingDraft =
-    draft.copy(
-        primaryGoal = draft.primaryGoal ?: com.ascend.core.model.onboarding.PrimaryGoal.GENERAL_HEALTH,
-        environment = draft.environment ?: com.ascend.core.model.onboarding.TrainingEnvironment.HOME,
-        trainingDays = draft.trainingDays ?: com.ascend.core.model.onboarding.TrainingDaysPerWeek.FLEXIBLE,
-        sessionDuration = draft.sessionDuration ?: com.ascend.core.model.onboarding.SessionDuration.MIN_20_30,
-        trainingFrequency =
-            draft.trainingFrequency
-                ?: com.ascend.core.model.onboarding.TrainingFrequency.NEW_OR_RETURNING,
-    )
 
 private val awakeningEvidenceJson = Json { ignoreUnknownKeys = true }
 

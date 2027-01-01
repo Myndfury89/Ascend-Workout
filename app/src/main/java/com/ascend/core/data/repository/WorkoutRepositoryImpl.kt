@@ -77,11 +77,71 @@ class WorkoutRepositoryImpl
                 workoutId
             }
 
+        override suspend fun discardDraft(
+            workoutId: String,
+            userId: String,
+        ): Boolean = workoutDao.discardDraft(workoutId, userId) == 1
+
+        override suspend fun saveDraft(
+            workoutId: String?,
+            spec: NewWorkoutSpec,
+            newSet: NewSetSpec?,
+            resumed: Boolean,
+        ): String? =
+            db.withTransaction {
+                if (workoutId == null) {
+                    if (newSet == null) return@withTransaction null
+                    val id = createWorkout(spec)
+                    addSet(id, newSet)
+                    return@withTransaction id
+                }
+                val row = workoutDao.getWorkout(workoutId)
+                if (row?.userId != spec.userId || row.status != WorkoutStatus.IN_PROGRESS.name) {
+                    return@withTransaction null
+                }
+
+                val duration =
+                    if (newSet != null) {
+                        appendDuration(workoutId, newSet, resumed)
+                    } else {
+                        row.durationSeconds
+                    }
+                workoutDao.upsertWorkout(
+                    row.copy(
+                        title = spec.title,
+                        difficulty = spec.difficulty.name,
+                        durationSeconds = duration,
+                        updatedAt = now(),
+                    ),
+                )
+                workoutId
+            }
+
+        // Exclude time away from the logger from the duration component of XP.
+        private suspend fun appendDuration(
+            id: String,
+            spec: NewSetSpec,
+            resumed: Boolean,
+        ): Long? {
+            val before = requireNotNull(getWorkout(id))
+            addSet(id, spec)
+            return when {
+                before.sets.isEmpty() -> null
+                resumed -> before.durationSeconds ?: derivedDurationSeconds(before)
+                before.durationSeconds == null -> null
+                else -> {
+                    val last = workoutDao.getSets(id).last().completedAt
+                    before.durationSeconds + (last - before.sets.maxOf { it.completedAt }).coerceAtLeast(0) / 1000
+                }
+            }
+        }
+
         override suspend fun addSet(
             workoutId: String,
             spec: NewSetSpec,
         ): String =
             db.withTransaction {
+                check(workoutDao.getWorkout(workoutId)?.status == WorkoutStatus.IN_PROGRESS.name)
                 val setId = newId()
                 val ts = now()
                 val order = workoutDao.maxOrderIndex(workoutId) + 1
@@ -105,17 +165,21 @@ class WorkoutRepositoryImpl
                 setId
             }
 
-        override suspend fun deleteSet(setId: String): Boolean {
-            workoutDao.getSet(setId) ?: return false
-            workoutDao.deleteSet(setId)
-            return true
-        }
+        override suspend fun deleteSet(setId: String): Boolean =
+            db.withTransaction {
+                val set = workoutDao.getSet(setId) ?: return@withTransaction false
+                val row = workoutDao.getWorkout(set.workoutId)
+                if (row?.status != WorkoutStatus.IN_PROGRESS.name) return@withTransaction false
+                workoutDao.deleteSet(setId)
+                true
+            }
 
         override suspend fun completeWorkout(workoutId: String): CompleteWorkoutResult {
-            val workout = workoutDao.getWorkoutWithSets(workoutId)?.toDomain() ?: return CompleteWorkoutResult.NotFound
-            if (workout.sets.isEmpty()) return CompleteWorkoutResult.Empty
-
             return db.withTransaction {
+                val workout = getWorkout(workoutId) ?: return@withTransaction CompleteWorkoutResult.NotFound
+                if (workout.isCompleted) return@withTransaction CompleteWorkoutResult.AlreadyCompleted
+                if (workout.status != WorkoutStatus.IN_PROGRESS) return@withTransaction CompleteWorkoutResult.NotFound
+                if (workout.sets.isEmpty()) return@withTransaction CompleteWorkoutResult.Empty
                 val difficulty = workout.difficulty
                 val durationSeconds = workout.durationSeconds ?: derivedDurationSeconds(workout)
                 val durationMinutes = (durationSeconds / 60).toInt()

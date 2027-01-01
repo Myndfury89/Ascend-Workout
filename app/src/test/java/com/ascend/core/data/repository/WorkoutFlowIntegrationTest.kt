@@ -151,6 +151,48 @@ class WorkoutFlowIntegrationTest {
         }
 
     @Test
+    fun `resuming a saved workout keeps one identity and one award`() =
+        runTest {
+            val spec = NewWorkoutSpec(userId = LOCAL_USER_ID, title = "Recovery")
+            val set = NewSetSpec(exerciseId = "ex-pushup", volume = 100.0, unit = "reps", reps = 100)
+            assertEquals(null, workouts.saveDraft(null, spec))
+            val id = requireNotNull(workouts.saveDraft(null, spec, set))
+            val saved = spec.copy(title = "Tomorrow", difficulty = Difficulty.MODERATE)
+            assertEquals(id, workouts.saveDraft(id, saved))
+            assertEquals("Tomorrow", workouts.getWorkout(id)!!.title)
+            assertEquals(0L, progression.getProgress(LOCAL_USER_ID)?.lifetimeXp ?: 0L)
+            assertEquals(id, workouts.saveDraft(id, saved, set, resumed = true))
+            val draft = requireNotNull(workouts.getWorkout(id))
+            assertEquals(2, draft.setCount)
+            assertEquals(0L, draft.durationSeconds)
+            val result = workouts.completeWorkout(id) as CompleteWorkoutResult.Completed
+            assertTrue(result.xpAwarded > 0)
+            assertEquals(CompleteWorkoutResult.AlreadyCompleted, workouts.completeWorkout(id))
+            assertEquals(null, workouts.saveDraft(id, spec, set))
+            assertTrue(!workouts.deleteSet(draft.sets.first().id))
+            assertTrue(!workouts.discardDraft(id, LOCAL_USER_ID))
+            assertEquals(2, workouts.getWorkout(id)!!.setCount)
+            assertEquals(result.xpAwarded, progression.getProgress(LOCAL_USER_ID)!!.lifetimeXp)
+        }
+
+    @Test
+    fun `discard only removes the selected draft and never recreates it on stale saves`() =
+        runTest {
+            val spec = NewWorkoutSpec(userId = LOCAL_USER_ID, title = "Recovery")
+            val set = NewSetSpec(exerciseId = "ex-pushup", volume = 100.0, unit = "reps", reps = 100)
+            val id = requireNotNull(workouts.saveDraft(null, spec, set))
+            val other = requireNotNull(workouts.saveDraft(null, spec, set))
+            assertEquals(null, workouts.saveDraft(id, spec.copy(userId = "other"), set))
+            assertTrue(!workouts.discardDraft(id, "other"))
+            assertTrue(workouts.discardDraft(id, LOCAL_USER_ID))
+            assertTrue(db.workoutDao().getSets(id).isEmpty())
+            assertEquals(null, workouts.saveDraft(id, spec, set))
+            assertEquals(CompleteWorkoutResult.NotFound, workouts.completeWorkout(id))
+            assertEquals(1, workouts.getWorkout(other)!!.setCount)
+            assertEquals(0L, progression.getProgress(LOCAL_USER_ID)?.lifetimeXp ?: 0L)
+        }
+
+    @Test
     fun `completing an unknown workout returns NotFound`() =
         runTest {
             assertEquals(CompleteWorkoutResult.NotFound, workouts.completeWorkout("nope"))

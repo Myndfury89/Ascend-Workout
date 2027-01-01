@@ -1,5 +1,8 @@
+@file:Suppress("FunctionNaming")
+
 package com.ascend.feature.workouts
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -30,9 +33,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +57,30 @@ import com.ascend.core.model.Exercise
 import com.ascend.core.model.WorkoutSet
 
 @Composable
+private fun DraftActions(
+    onSave: () -> Unit,
+    onDiscard: () -> Unit,
+) {
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        TextButton(onClick = onSave) { Text(stringResource(R.string.workout_save)) }
+        TextButton(onClick = { confirming = true }) { Text(stringResource(R.string.workout_discard)) }
+    }
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text(stringResource(R.string.workout_confirm_discard)) },
+            confirmButton = {
+                TextButton(onClick = onDiscard) { Text(stringResource(R.string.workout_discard)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.workout_keep)) }
+            },
+        )
+    }
+}
+
+@Composable
 fun LogWorkoutScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -59,26 +88,30 @@ fun LogWorkoutScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val weightUnit by viewModel.weightUnit.collectAsStateWithLifecycle()
+    LaunchedEffect(state.closed) {
+        if (state.closed) onBack()
+    }
+    if (!state.ready) return
+    BackHandler(enabled = state.completion == null) { viewModel.saveForLater() }
     LogWorkoutContent(
         weightUnit = weightUnit,
         onWeightUnitChange = viewModel::setWeightUnit,
         state = state,
-        onBack = onBack,
+        onBack = viewModel::saveForLater,
+        onDiscard = viewModel::discard,
         onTitleChange = viewModel::setTitle,
         onDifficultyChange = viewModel::setDifficulty,
         onAddSet = viewModel::addSet,
         onDeleteSet = viewModel::deleteSet,
         onFinish = viewModel::finish,
-        onDismissCompletion = {
-            viewModel.dismissCompletion()
-            onBack()
-        },
+        onDismissCompletion = onBack,
         modifier = modifier,
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
+@Suppress("LongParameterList", "LongMethod")
 internal fun LogWorkoutContent(
     state: LogWorkoutUiState,
     onBack: () -> Unit,
@@ -91,6 +124,7 @@ internal fun LogWorkoutContent(
     modifier: Modifier = Modifier,
     weightUnit: WeightUnit = WeightUnit.KILOGRAMS,
     onWeightUnitChange: (WeightUnit) -> Unit = {},
+    onDiscard: () -> Unit = {},
 ) {
     Column(
         modifier =
@@ -161,6 +195,9 @@ internal fun LogWorkoutContent(
             enabled = state.canFinish,
             modifier = Modifier.fillMaxWidth(),
         )
+        if (state.hasDraft) {
+            DraftActions(onBack, onDiscard)
+        }
         Spacer(Modifier.height(24.dp))
     }
 

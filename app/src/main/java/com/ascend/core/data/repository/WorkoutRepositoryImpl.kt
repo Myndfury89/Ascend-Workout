@@ -170,7 +170,22 @@ class WorkoutRepositoryImpl
                 val set = workoutDao.getSet(setId) ?: return@withTransaction false
                 val row = workoutDao.getWorkout(set.workoutId)
                 if (row?.status != WorkoutStatus.IN_PROGRESS.name) return@withTransaction false
+                val spanBefore = spanSeconds(workoutDao.getSets(row.id).map { it.completedAt })
                 workoutDao.deleteSet(setId)
+                // A resumed draft excludes time away. Deleting sets can shorten that clock,
+                // but recalculating the whole span could count the break as training time.
+                row.durationSeconds?.let { active ->
+                    val spanAfter = spanSeconds(workoutDao.getSets(row.id).map { it.completedAt })
+                    // Removing the first or last set also removes the gap beside it. A gap longer than
+                    // the active clock must be the break, which was never counted. A shorter break is
+                    // indistinguishable from rest, so trimming it can leave the clock slightly low.
+                    val removedGap = spanBefore - spanAfter
+                    val trimmed = if (removedGap <= active) active - removedGap else active
+                    val retained = minOf(trimmed, spanAfter)
+                    if (retained != active) {
+                        workoutDao.upsertWorkout(row.copy(durationSeconds = retained, updatedAt = now()))
+                    }
+                }
                 true
             }
 
@@ -291,9 +306,10 @@ class WorkoutRepositoryImpl
         }
 
         /** Span from the first to the last logged set; 0 when a single instant. */
-        private fun derivedDurationSeconds(workout: Workout): Long {
-            if (workout.sets.size < 2) return 0
-            val times = workout.sets.map { it.completedAt }
+        private fun derivedDurationSeconds(workout: Workout): Long = spanSeconds(workout.sets.map { it.completedAt })
+
+        private fun spanSeconds(times: List<Long>): Long {
+            if (times.size < 2) return 0
             return ((times.max() - times.min()) / 1000).coerceAtLeast(0)
         }
 

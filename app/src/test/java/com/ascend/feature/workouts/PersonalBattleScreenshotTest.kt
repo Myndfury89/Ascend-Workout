@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.ascend.core.designsystem.motion.LocalMotionSpec
@@ -28,7 +30,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], manifest = Config.NONE, qualifiers = "w390dp-h844dp-xhdpi")
+@Config(sdk = [34], manifest = Config.NONE, qualifiers = "w390dp-h1100dp-xhdpi")
 class PersonalBattleScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
@@ -41,7 +43,7 @@ class PersonalBattleScreenshotTest {
             PersonalBattle(
                 WorkoutsUiState(isLoading = false, workouts = emptyList(), player = player, level = 1),
                 realm = RealmCatalog.realmForLevel(1),
-                lowPerformance = true,
+                lowPerformance = false,
             )
         }
     }
@@ -56,7 +58,7 @@ class PersonalBattleScreenshotTest {
             PersonalBattle(
                 WorkoutsUiState(isLoading = false, workouts = emptyList(), player = player, level = 1),
                 realm = RealmCatalog.realmForLevel(1),
-                lowPerformance = true,
+                lowPerformance = false,
             )
         }
     }
@@ -65,7 +67,7 @@ class PersonalBattleScreenshotTest {
     fun firstTimeBossCardLightTheme() {
         val player = "shot-light"
         clearBossPrefs(player)
-        capture("realm_boss_first_time_light.png", darkTheme = false) {
+        capture("realm_boss_first_time_light.png", CaptureOptions(darkTheme = false, reducedMotion = true)) {
             PersonalBattle(
                 WorkoutsUiState(isLoading = false, workouts = emptyList(), player = player, level = 1),
                 realm = RealmCatalog.realmForLevel(1),
@@ -84,7 +86,7 @@ class PersonalBattleScreenshotTest {
             PersonalBattle(
                 WorkoutsUiState(isLoading = false, workouts = emptyList(), player = player, level = 1),
                 realm = RealmCatalog.realmForLevel(1),
-                lowPerformance = true,
+                lowPerformance = false,
             )
         }
     }
@@ -93,11 +95,25 @@ class PersonalBattleScreenshotTest {
     fun firstTimeBossCardReducedMotion() {
         val player = "shot-reduced-motion"
         clearBossPrefs(player)
-        capture("realm_boss_reduced_motion.png") {
+        capture("realm_boss_reduced_motion.png", CaptureOptions(reducedMotion = true)) {
             PersonalBattle(
                 WorkoutsUiState(isLoading = false, workouts = emptyList(), player = player, level = 1),
                 realm = RealmCatalog.realmForLevel(1),
                 lowPerformance = false,
+            )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h1400dp-xhdpi")
+    fun firstTimeBossCardLargeFont() {
+        val player = "shot-large-font"
+        clearBossPrefs(player)
+        capture("realm_boss_large_font.png", CaptureOptions(reducedMotion = true, fontScale = 2f)) {
+            PersonalBattle(
+                WorkoutsUiState(isLoading = false, workouts = emptyList(), player = player, level = 1),
+                realm = RealmCatalog.realmForLevel(1),
+                lowPerformance = true,
             )
         }
     }
@@ -109,32 +125,39 @@ class PersonalBattleScreenshotTest {
         val prefs = context.getSharedPreferences(BossTrialStore.prefsName(player), Context.MODE_PRIVATE)
         prefs.edit().clear().apply()
         BossTrialStore(prefs).save(AdaptiveBoss.starter(1L, "UTC"))
-        capture("realm_boss_active_trial.png") {
+        capture("realm_boss_active_trial.png", CaptureOptions(realmLevel = 24)) {
             PersonalBattle(
                 WorkoutsUiState(isLoading = false, workouts = emptyList(), player = player, level = 1),
                 realm = RealmCatalog.realmForLevel(24),
-                lowPerformance = true,
+                lowPerformance = false,
             )
         }
     }
 
     private fun capture(
         file: String,
-        darkTheme: Boolean = true,
+        options: CaptureOptions = CaptureOptions(),
         card: @androidx.compose.runtime.Composable () -> Unit,
     ) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            AscendTheme(darkTheme = darkTheme) {
-                CompositionLocalProvider(LocalMotionSpec provides MotionSpec.Reduced) {
+            val density = LocalDensity.current
+            AscendTheme(darkTheme = options.darkTheme) {
+                CompositionLocalProvider(
+                    LocalMotionSpec provides if (options.reducedMotion) MotionSpec.Reduced else MotionSpec.Full,
+                    LocalDensity provides Density(density.density, options.fontScale),
+                ) {
                     Box(Modifier.fillMaxSize()) {
-                        RealmEnvironment(RealmCatalog.realmForLevel(1), lowPerformance = true)
+                        RealmEnvironment(
+                            RealmCatalog.realmForLevel(options.realmLevel),
+                            lowPerformance = options.reducedMotion,
+                        )
                         Box(Modifier.padding(16.dp)) { card() }
                     }
                 }
             }
         }
-        compose.mainClock.advanceTimeBy(800)
+        compose.mainClock.advanceTimeBy(1200)
         compose.onRoot().captureRoboImage("src/test/screenshots/$file")
     }
 
@@ -146,4 +169,11 @@ class PersonalBattleScreenshotTest {
             .clear()
             .apply()
     }
+
+    private data class CaptureOptions(
+        val darkTheme: Boolean = true,
+        val reducedMotion: Boolean = false,
+        val realmLevel: Int = 1,
+        val fontScale: Float = 1f,
+    )
 }

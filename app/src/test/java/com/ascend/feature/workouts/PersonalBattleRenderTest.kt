@@ -2,11 +2,15 @@ package com.ascend.feature.workouts
 
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import com.ascend.core.designsystem.motion.LocalMotionSpec
 import com.ascend.core.designsystem.motion.MotionSpec
@@ -25,7 +29,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], manifest = Config.NONE, qualifiers = "w360dp-h740dp")
+@Config(sdk = [34], manifest = Config.NONE, qualifiers = "w360dp-h1400dp")
 class PersonalBattleRenderTest {
     @get:Rule
     val compose = createComposeRule()
@@ -49,12 +53,39 @@ class PersonalBattleRenderTest {
             }
         }
 
-        compose.onNodeWithContentDescription("The Dormant").assertIsDisplayed()
-        compose.onNodeWithText("The Dormant · 1000/1000 HP").assertIsDisplayed()
-        compose.onNodeWithText(BOSS_STARTER_TITLE).assertIsDisplayed()
+        compose.onAllNodesWithContentDescription("The Dormant").onFirst().assertIsDisplayed()
+        compose.onNodeWithText("1000/1000 HP").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Trial 1 of 20").assertIsDisplayed()
+        compose.onNodeWithContentDescription(BOSS_STARTER_TITLE).assertIsDisplayed()
         compose.onNodeWithText(BOSS_STARTER_GOAL).assertIsDisplayed()
         compose.onNodeWithText("Start starter trial").assertIsDisplayed()
         compose.onNodeWithText("Recommended from level 5. Guidance only.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `boss card stays readable at 200 percent font scale`() {
+        val player = "large-font-player"
+        clearBossPrefs(player)
+        compose.setContent {
+            val density = LocalDensity.current
+            AscendTheme(darkTheme = true) {
+                CompositionLocalProvider(
+                    LocalMotionSpec provides MotionSpec.Reduced,
+                    LocalDensity provides Density(density.density, fontScale = 2f),
+                ) {
+                    PersonalBattle(
+                        WorkoutsUiState(isLoading = false, workouts = emptyList(), player = player, level = 1),
+                        realm = RealmCatalog.realmForLevel(1),
+                        lowPerformance = true,
+                    )
+                }
+            }
+        }
+
+        compose.onAllNodesWithContentDescription("The Dormant").onFirst().assertIsDisplayed()
+        compose.onNodeWithText("1000/1000 HP").assertIsDisplayed()
+        compose.onNodeWithText(BOSS_STARTER_GOAL).assertIsDisplayed()
+        compose.onNodeWithText("Start starter trial").assertIsDisplayed()
     }
 
     @Test

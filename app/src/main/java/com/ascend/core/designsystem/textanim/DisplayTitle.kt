@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -52,16 +53,24 @@ fun RequiemDisplayTitle(
     grungeSeed: Int = 26,
     maxLines: Int = 3,
     visualText: String = text,
+    shadow: Shadow? = null,
+    announceAsHeading: Boolean = true,
 ) {
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .semantics {
-                heading()
-                contentDescription = text
-            },
+            .then(
+                if (announceAsHeading) {
+                    Modifier.semantics {
+                        heading()
+                        contentDescription = text
+                    }
+                } else {
+                    Modifier.clearAndSetSemantics { }
+                },
+            ),
     ) {
         val maxWidthPx = constraints.maxWidth
         val startSp = maxFontSize.value.coerceAtLeast(minFontSize.value)
@@ -90,6 +99,7 @@ fun RequiemDisplayTitle(
                     fontSize = fitted.sp,
                     lineHeight = (fitted * 1.18f).sp,
                     letterSpacing = (fitted * letterSpacingEm).sp,
+                    shadow = shadow,
                 ),
             modifier =
                 Modifier

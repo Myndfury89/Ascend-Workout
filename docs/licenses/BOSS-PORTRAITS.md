@@ -31,14 +31,24 @@ included. Editable SVGs stay out of the APK.
 | fallback | Missing or unapproved ID | — | `boss_fallback` |
 
 The mapping is proposed and lives in `BossPortraitCatalog`. Each portrait is a
-128 dp export rendered directly from the source SVG at 128 / 192 / 256 / 384 /
-512 px into `drawable-mdpi` through `drawable-xxxhdpi`. Lossless WebP was chosen
+300 dp hero export rendered from the source SVG at 300 / 450 / 600 / 900 /
+1200 px into `drawable-mdpi` through `drawable-xxxhdpi`. Lossless WebP was chosen
 over PNG after a size comparison, and over Android VectorDrawables because AAPT
 replaced long path strings with `STRING_TOO_LARGE` on 17 of the 20 trial
 portraits. The original grayscale layers are preserved (`#121212` silhouette,
 `#646464` rim, `#eee` / `#eeeeee` light). The UI draws them with
-`painterResource` and no tint, on a lit plate so the near-black art reads on
-dark realm backgrounds.
+`painterResource` and no tint, in front of a warm ember backlight so the
+near-black art reads on dark realm backgrounds.
+
+The traced `#eeeeee` portraits carried a speckled near-white halo on the outer
+contour. `tools/export_boss_portraits.py` rebuilds the density WebPs from the
+source SVGs. It drops rim/light fragments on or just inside the outer contour,
+and tiny specks in that outer zone, while keeping interior highlights such as
+eyes, teeth, and the Thousand Hands mark. The source SVGs are not edited. Re-run:
+
+```
+python3 tools/export_boss_portraits.py --svg-dir /path/to/svg --res-dir app/src/main/res
+```
 
 **Source and license for these SVGs is not yet recorded by Matt.** Do not treat
 this note as a license grant.

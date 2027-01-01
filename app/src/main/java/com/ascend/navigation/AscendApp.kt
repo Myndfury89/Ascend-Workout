@@ -19,6 +19,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ascend.core.common.CommunityAccess
 import com.ascend.core.common.CommunityFeatures
+import com.ascend.feature.ascended.YourAscendedScreen
 import com.ascend.feature.build.BuildIdentityScreen
 import com.ascend.feature.calendar.CalendarScreen
 import com.ascend.feature.dashboard.StatusScreen
@@ -72,6 +73,7 @@ fun AscendApp() {
                 composable<Status> {
                     StatusScreen(
                         onViewBuild = { navController.navigate(BuildAnalysis) },
+                        onYourAscended = { navController.navigate(YourAscended) },
                         onAccount = {
                             if (CommunityAccess.accountEntryVisible(CommunityFeatures.isEnabled)) {
                                 navController.navigate(Account)
@@ -105,6 +107,9 @@ fun AscendApp() {
                 }
                 composable<BuildAnalysis> {
                     BuildIdentityScreen(onBack = { navController.popBackStack() })
+                }
+                composable<YourAscended> {
+                    YourAscendedScreen(onBack = { navController.popBackStack() })
                 }
                 communityDestinations(
                     navController = navController,

@@ -920,6 +920,35 @@ object AscendMigrations {
             }
         }
 
+    /**
+     * v18 -> v19: Training Grounds exercise favorites (TG-2). Adds the insert-only-per-pair
+     * `exercise_favorite` table keyed by `(userId, exerciseId)`, cascading from both the user
+     * profile and the exercise, with an index on `exerciseId`. Purely additive — no existing
+     * table or column changes, so workouts, sets, XP, class, and catalog data are untouched.
+     */
+    @Suppress("MagicNumber") // Schema versions, same as the earlier migrations in this file.
+    val MIGRATION_18_19 =
+        object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `exercise_favorite` (
+                        `userId` TEXT NOT NULL,
+                        `exerciseId` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`userId`, `exerciseId`),
+                        FOREIGN KEY(`userId`) REFERENCES `user_profile`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                        FOREIGN KEY(`exerciseId`) REFERENCES `exercise`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_exercise_favorite_exerciseId` " +
+                        "ON `exercise_favorite` (`exerciseId`)",
+                )
+            }
+        }
+
     /** All migrations, wired into the Room builder. */
     val ALL: Array<Migration> =
         arrayOf(
@@ -940,5 +969,6 @@ object AscendMigrations {
             MIGRATION_15_16,
             MIGRATION_16_17,
             MIGRATION_17_18,
+            MIGRATION_18_19,
         )
 }

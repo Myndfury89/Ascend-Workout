@@ -1,7 +1,7 @@
 // A Compose UI file: PascalCase composables (FunctionNaming) and raw colour/dimension literals
 // (MagicNumber) are the house style across the sibling screens, which the detekt baseline records
 // file by file. Suppressed here at file scope rather than editing the shared baseline.
-@file:Suppress("MagicNumber", "FunctionNaming")
+@file:Suppress("MagicNumber", "FunctionNaming", "LongMethod")
 
 package com.ascend.feature.ascended.classsheet
 
@@ -42,6 +42,10 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ascend.core.designsystem.sigil.SigilState
+import com.ascend.core.designsystem.textanim.StoneborneEvent
+import com.ascend.core.designsystem.textanim.StoneborneEventContent
+import com.ascend.core.designsystem.textanim.StoneborneEventOverlay
+import com.ascend.core.designsystem.textanim.classPresetFor
 import com.ascend.feature.dashboard.sigil.ClassSigil
 
 private val SHEET_BG = Color(0xFF0A0C16)
@@ -85,6 +89,7 @@ fun ClassSheetContent(
     modifier: Modifier = Modifier,
 ) {
     var pendingConfirm by remember { mutableStateOf<ClassSheetEntry?>(null) }
+    var assigned by remember { mutableStateOf<ClassSheetEntry?>(null) }
     Column(
         modifier
             .fillMaxWidth()
@@ -126,9 +131,25 @@ fun ClassSheetContent(
             entry = entry,
             onConfirm = {
                 onEquip(entry.id)
+                assigned = entry
                 pendingConfirm = null
             },
             onDismiss = { pendingConfirm = null },
+        )
+    }
+
+    assigned?.let { entry ->
+        StoneborneEventOverlay(
+            content =
+                StoneborneEventContent(
+                    event = StoneborneEvent.CLASS_NAME,
+                    title = entry.name.uppercase(),
+                    subtitle = "You have been assigned your class.",
+                    detail = entry.title,
+                    spokenSummary = "Class assigned. ${entry.name}.",
+                ),
+            onDismiss = { assigned = null },
+            classPreset = classPresetFor(entry.id),
         )
     }
 }

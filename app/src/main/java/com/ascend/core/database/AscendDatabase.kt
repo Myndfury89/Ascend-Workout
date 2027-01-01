@@ -8,6 +8,7 @@ import com.ascend.core.database.dao.BuildProfileDao
 import com.ascend.core.database.dao.ClassAwakeningDao
 import com.ascend.core.database.dao.ClassDao
 import com.ascend.core.database.dao.ExerciseDao
+import com.ascend.core.database.dao.ExerciseFavoriteDao
 import com.ascend.core.database.dao.ExerciseVariationDao
 import com.ascend.core.database.dao.OnboardingDao
 import com.ascend.core.database.dao.PlayerDao
@@ -28,6 +29,7 @@ import com.ascend.core.database.entity.ClassHistoryEntity
 import com.ascend.core.database.entity.ClassProficiencyTransactionEntity
 import com.ascend.core.database.entity.ClassXpTransactionEntity
 import com.ascend.core.database.entity.ExerciseEntity
+import com.ascend.core.database.entity.ExerciseFavoriteEntity
 import com.ascend.core.database.entity.ExercisePrescriptionEntity
 import com.ascend.core.database.entity.ExerciseVariationEdgeEntity
 import com.ascend.core.database.entity.ExerciseVariationEntity
@@ -99,8 +101,9 @@ import com.ascend.core.database.entity.XpTransactionEntity
         InitialQuestPlanItemEntity::class,
         BuildProfileSnapshotEntity::class,
         ClassAwakeningEntity::class,
+        ExerciseFavoriteEntity::class,
     ],
-    version = 18,
+    version = 19,
     exportSchema = true,
 )
 abstract class AscendDatabase : RoomDatabase() {
@@ -135,6 +138,8 @@ abstract class AscendDatabase : RoomDatabase() {
     abstract fun buildProfileDao(): BuildProfileDao
 
     abstract fun classAwakeningDao(): ClassAwakeningDao
+
+    abstract fun exerciseFavoriteDao(): ExerciseFavoriteDao
 
     companion object {
         const val NAME = "ascend.db"

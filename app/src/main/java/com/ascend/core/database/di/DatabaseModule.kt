@@ -10,6 +10,7 @@ import com.ascend.core.database.dao.BuildProfileDao
 import com.ascend.core.database.dao.ClassAwakeningDao
 import com.ascend.core.database.dao.ClassDao
 import com.ascend.core.database.dao.ExerciseDao
+import com.ascend.core.database.dao.ExerciseFavoriteDao
 import com.ascend.core.database.dao.ExerciseVariationDao
 import com.ascend.core.database.dao.OnboardingDao
 import com.ascend.core.database.dao.PlayerDao
@@ -87,4 +88,7 @@ object DatabaseModule {
 
     @Provides
     fun provideClassAwakeningDao(db: AscendDatabase): ClassAwakeningDao = db.classAwakeningDao()
+
+    @Provides
+    fun provideExerciseFavoriteDao(db: AscendDatabase): ExerciseFavoriteDao = db.exerciseFavoriteDao()
 }

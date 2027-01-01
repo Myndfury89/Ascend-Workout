@@ -8,10 +8,12 @@ import com.ascend.core.domain.repository.WorkoutRepository
 import com.ascend.core.domain.usecase.SeedExerciseCatalogUseCase
 import com.ascend.core.model.Exercise
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -63,22 +65,22 @@ class TrainingGroundsViewModel
         private val query = MutableStateFlow("")
         private val tab = MutableStateFlow(TrainingGroundsTab.ALL)
 
+        // Subscribe after the first seed so a fresh install cannot emit an empty catalog first.
+        private val catalogReady =
+            viewModelScope.async {
+                playerRepository.ensureLocalPlayer()
+                seedExerciseCatalog()
+            }
+
         val uiState: StateFlow<TrainingGroundsUiState> =
             combine(
-                workoutRepository.observeExercises(),
+                workoutRepository.observeExercises().onStart { catalogReady.await() },
                 favoriteRepository.observeFavoriteIds(),
                 query,
                 tab,
             ) { exercises, favoriteIds, q, t ->
                 trainingGroundsUiState(exercises, favoriteIds, q, t)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_TIMEOUT_MS), TrainingGroundsUiState())
-
-        init {
-            viewModelScope.launch {
-                playerRepository.ensureLocalPlayer()
-                seedExerciseCatalog()
-            }
-        }
 
         fun onQueryChange(value: String) {
             query.value = value

@@ -70,6 +70,15 @@ object AdaptiveBoss {
 
     private fun valid(log: List<Workout>) = log.filter { it.isCompleted && it.sets.isNotEmpty() }.distinctBy { it.id }
 
+    /**
+     * A first-time player has no completed sessions, so the trial is a single safe consistency day:
+     * log one workout, with no performance target and no deadline.
+     */
+    fun starter(
+        now: Long,
+        zone: String = ZoneId.systemDefault().id,
+    ): BossTrial = offer(emptyList(), now, zone)
+
     fun offer(
         history: List<Workout>,
         now: Long,

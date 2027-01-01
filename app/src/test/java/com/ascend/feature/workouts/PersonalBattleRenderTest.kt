@@ -1,0 +1,86 @@
+package com.ascend.feature.workouts
+
+import android.content.Context
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import com.ascend.core.designsystem.theme.AscendTheme
+import com.ascend.core.domain.dungeon.AdaptiveBoss
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], manifest = Config.NONE, qualifiers = "w360dp-h740dp")
+class PersonalBattleRenderTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    fun `a player with no workouts sees a starter boss card`() {
+        val player = "first-time-player"
+        clearBossPrefs(player)
+        compose.setContent {
+            AscendTheme(darkTheme = true) {
+                WorkoutTabContent(
+                    state = WorkoutsUiState(isLoading = false, workouts = emptyList(), player = player, level = 1),
+                    onResumeWorkout = {},
+                    onLogWorkout = {},
+                    onOpenTrainingGrounds = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("The Dormant · 1000/1000 HP").assertIsDisplayed()
+        compose.onNodeWithText(BOSS_STARTER_TITLE).assertIsDisplayed()
+        compose.onNodeWithText(BOSS_STARTER_GOAL).assertIsDisplayed()
+        compose.onNodeWithText("Start starter trial").assertIsDisplayed()
+        compose.onNodeWithText("Recommended from level 5. Guidance only.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `abandon asks for confirmation and then clears only the trial`() {
+        val player = "abandon-player"
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences(BossTrialStore.prefsName(player), Context.MODE_PRIVATE)
+        prefs.edit().clear().apply()
+        val store = BossTrialStore(prefs)
+        store.save(AdaptiveBoss.starter(1L, "UTC"))
+        assertNotNull(store.readTrial())
+
+        compose.setContent {
+            AscendTheme(darkTheme = true) {
+                PersonalBattle(
+                    WorkoutsUiState(isLoading = false, workouts = emptyList(), player = player, level = 1),
+                )
+            }
+        }
+
+        compose.onNodeWithText(BOSS_ABANDON_ACTION).assertIsDisplayed().performClick()
+        compose.onNodeWithText(BOSS_ABANDON_TITLE).assertIsDisplayed()
+        compose.onNodeWithText(BOSS_ABANDON_BODY).assertIsDisplayed()
+        compose.onNodeWithText(BOSS_ABANDON_KEEP).performClick()
+        compose.onNodeWithText(BOSS_ABANDON_ACTION).assertIsDisplayed()
+        assertNotNull(store.readTrial())
+
+        compose.onNodeWithText(BOSS_ABANDON_ACTION).performClick()
+        compose.onNodeWithText(BOSS_ABANDON_CONFIRM).performClick()
+        compose.onNodeWithText("Start starter trial").assertIsDisplayed()
+        assertNull(store.readTrial())
+        assertEquals(0, store.index())
+    }
+
+    private fun clearBossPrefs(player: String) {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences(BossTrialStore.prefsName(player), Context.MODE_PRIVATE).edit().clear().apply()
+    }
+}

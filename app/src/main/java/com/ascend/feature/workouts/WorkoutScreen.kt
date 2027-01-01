@@ -1,5 +1,5 @@
 // Composable functions are PascalCase by Compose convention; the detekt baseline is not edited here.
-@file:Suppress("FunctionNaming")
+@file:Suppress("FunctionNaming", "LongParameterList")
 
 package com.ascend.feature.workouts
 
@@ -51,7 +51,23 @@ fun WorkoutScreen(
     viewModel: WorkoutsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    WorkoutTabContent(
+        state = state,
+        onResumeWorkout = onResumeWorkout,
+        onLogWorkout = onLogWorkout,
+        onOpenTrainingGrounds = onOpenTrainingGrounds,
+        modifier = modifier,
+    )
+}
 
+@Composable
+internal fun WorkoutTabContent(
+    state: WorkoutsUiState,
+    onResumeWorkout: (String) -> Unit,
+    onLogWorkout: () -> Unit,
+    onOpenTrainingGrounds: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),

@@ -48,4 +48,55 @@ class AdaptiveBossTest {
         assertEquals(0, AdaptiveBoss.dungeonHp(party))
         assertEquals(600, AdaptiveBoss.dungeonHp(party.filterKeys { it == "1" || it == "5" }))
     }
+
+    @Test
+    fun emptyHistoryOffersSafeStarterConsistencyTrial() {
+        val trial = AdaptiveBoss.starter(day, "UTC")
+        assertNull(trial.goal)
+        assertEquals(1, trial.days)
+        assertEquals(0, AdaptiveBoss.score(trial, emptyList(), day).damage)
+    }
+
+    @Test
+    fun trainingGroundsDurationWorkoutCountsTowardTheTrial() {
+        val trial = AdaptiveBoss.starter(day * 4, "UTC")
+        val logged = boxing(day * 5)
+        val progress = AdaptiveBoss.score(trial, listOf(logged), day * 5)
+        assertEquals(1, progress.days)
+        assertEquals(1000, progress.damage)
+    }
+
+    private fun boxing(
+        time: Long,
+        seconds: Int = 180,
+    ): Workout {
+        val id = "tg-$time"
+        val set =
+            WorkoutSet(
+                id,
+                id,
+                "ex-boxing",
+                "Boxing",
+                null,
+                0,
+                null,
+                null,
+                seconds.toLong(),
+                null,
+                seconds.toDouble(),
+                "seconds",
+                time,
+            )
+        return Workout(
+            id,
+            "me",
+            "Boxing",
+            null,
+            Difficulty.EASY,
+            WorkoutStatus.COMPLETED,
+            time,
+            seconds.toLong(),
+            listOf(set),
+        )
+    }
 }

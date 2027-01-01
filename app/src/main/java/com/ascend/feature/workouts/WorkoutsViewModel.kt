@@ -44,7 +44,7 @@ class WorkoutsViewModel
                 .flatMapLatest { uid ->
                     val history = workoutRepository.observeWorkoutsForUser(uid)
                     combine(history, playerRepository.observeProgress(uid)) { workouts, progress ->
-                        WorkoutsUiState(false, workouts, uid, progress?.level ?: 0)
+                        WorkoutsUiState(false, workouts, uid, progress?.level ?: 1)
                     }
                 }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WorkoutsUiState())

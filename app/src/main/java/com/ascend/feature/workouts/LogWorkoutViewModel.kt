@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber", "MaxLineLength")
+
 package com.ascend.feature.workouts
 
 import androidx.lifecycle.SavedStateHandle
@@ -6,6 +8,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.ascend.core.common.WeightUnit
 import com.ascend.core.common.WeightUnits
+import com.ascend.core.designsystem.textanim.CelebrationAttributeGain
+import com.ascend.core.designsystem.textanim.RewardCelebrationModel
+import com.ascend.core.designsystem.textanim.celebrationSummary
+import com.ascend.core.designsystem.textanim.classAffinityBonusApplied
 import com.ascend.core.domain.repository.CompleteWorkoutResult
 import com.ascend.core.domain.repository.NewSetSpec
 import com.ascend.core.domain.repository.NewWorkoutSpec
@@ -33,7 +39,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
-data class WorkoutCompletionInfo(val xp: Long, val leveledUp: Boolean, val newLevel: Int)
+data class WorkoutCompletionInfo(
+    val xp: Long,
+    val leveledUp: Boolean,
+    val newLevel: Int,
+    val celebration: RewardCelebrationModel,
+)
 
 data class LogWorkoutUiState(
     val ready: Boolean = false,
@@ -167,12 +178,58 @@ class LogWorkoutViewModel
             edit {
                 val id = workoutId ?: return@edit
                 if (!save()) return@edit
+                val before = playerRepository.observeProgress(requireNotNull(userId.value)).first()
                 when (val result = workoutRepository.completeWorkout(id)) {
-                    is CompleteWorkoutResult.Completed ->
-                        editor.value =
-                            editor.value.copy(
-                                completion = WorkoutCompletionInfo(result.xpAwarded, result.leveledUp, result.newLevel),
+                    is CompleteWorkoutResult.Completed -> {
+                        val progress = playerRepository.observeProgress(requireNotNull(userId.value)).first()
+                        val workout = workoutRepository.getWorkout(id)
+                        val gains =
+                            result.attributeDeltas
+                                .filter { it.value > 0L }
+                                .map { CelebrationAttributeGain(it.key, it.value) }
+                                .sortedBy { it.attribute.ordinal }
+                        val subtitle =
+                            workoutSubtitle(
+                                workout?.title ?: editor.value.title,
+                                workout?.durationSeconds,
+                                workout?.sets.orEmpty(),
                             )
+                        val level = progress?.level ?: result.newLevel
+                        val into = progress?.currentLevelXp ?: 0L
+                        val toNext = progress?.xpToNextLevel ?: 0L
+                        val info =
+                            WorkoutCompletionInfo(
+                                xp = result.xpAwarded,
+                                leveledUp = result.leveledUp,
+                                newLevel = result.newLevel,
+                                celebration =
+                                    RewardCelebrationModel(
+                                        title = "TRAINING COMPLETE",
+                                        subtitle = subtitle,
+                                        xp = result.xpAwarded,
+                                        gains = gains,
+                                        level = level,
+                                        leveledUp = result.leveledUp,
+                                        xpIntoLevel = into,
+                                        xpToNextLevel = toNext,
+                                        classAffinityBonusApplied = result.rewardBreakdown.classAffinityBonusApplied(),
+                                        levelBefore = before?.level ?: level,
+                                        xpIntoLevelBefore = before?.currentLevelXp ?: 0L,
+                                        xpToNextLevelBefore = before?.xpToNextLevel ?: toNext,
+                                        spokenSummary =
+                                            celebrationSummary(
+                                                title = "Training complete",
+                                                subtitle = subtitle,
+                                                xp = result.xpAwarded,
+                                                gains = gains,
+                                                level = level,
+                                                xpIntoLevel = into,
+                                                xpToNextLevel = toNext,
+                                            ),
+                                    ),
+                            )
+                        editor.value = editor.value.copy(completion = info)
+                    }
                     CompleteWorkoutResult.Empty -> refreshSets()
                     else -> close()
                 }
@@ -220,3 +277,21 @@ class LogWorkoutViewModel
 
         private fun ObjectiveType.isRepBased(): Boolean = this == ObjectiveType.REPETITIONS || this == ObjectiveType.WEIGHT_AND_REPS
     }
+
+private fun workoutSubtitle(
+    title: String,
+    durationSeconds: Long?,
+    sets: List<WorkoutSet>,
+): String {
+    val minutes =
+        when {
+            durationSeconds != null && durationSeconds > 0L -> ((durationSeconds + 59) / 60).toInt()
+            else -> {
+                val durationSets = sets.mapNotNull { it.durationSeconds }.sum()
+                if (durationSets > 0L) ((durationSets + 59) / 60).toInt() else 0
+            }
+        }
+    val names = sets.map { it.exerciseName }.distinct()
+    val lead = names.singleOrNull() ?: title.ifBlank { "Training Session" }
+    return if (minutes > 0) "$lead · $minutes minutes" else lead
+}

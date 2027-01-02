@@ -29,6 +29,18 @@ class ClassAffinityVocabularyTest {
     }
 
     @Test
+    fun `the four promoted classes summarize from tags alone, including combat technique`() {
+        val assassin = ClassAffinityVocabulary.summary(ClassCatalog.ASSASSIN)
+        assertTrue(assassin.contains("explosive power"))
+        assertTrue(assassin.contains("high-intensity conditioning"))
+        assertTrue("COMBAT reads as a technique phrase", assassin.contains("combat technique"))
+
+        assertTrue(ClassAffinityVocabulary.summary(ClassCatalog.FIGHTER).contains("combat technique"))
+        assertTrue(ClassAffinityVocabulary.summary(ClassCatalog.RANGER).contains("sustained cardio"))
+        assertTrue(ClassAffinityVocabulary.summary(ClassCatalog.GUARDIAN).contains("recovery"))
+    }
+
+    @Test
     fun `an unknown tag falls back to a de-slugged phrase`() {
         assertEquals("free running", ClassAffinityVocabulary.phrase("FREE_RUNNING"))
     }

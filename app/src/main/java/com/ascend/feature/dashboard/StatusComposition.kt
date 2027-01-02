@@ -1,5 +1,7 @@
 package com.ascend.feature.dashboard
 
+import com.ascend.core.designsystem.sigil.RankTier
+import com.ascend.core.designsystem.sigil.StatusClassVariant
 import com.ascend.core.model.AttributeType
 import com.ascend.core.model.ProgressionEvent
 import com.ascend.core.model.ProgressionEventType
@@ -8,8 +10,6 @@ import com.ascend.core.model.XpSourceType
 import com.ascend.feature.dashboard.prototype.AttributeLine
 import com.ascend.feature.dashboard.prototype.AttributeReward
 import com.ascend.feature.dashboard.prototype.QuestCompletionSummary
-import com.ascend.feature.dashboard.prototype.RankTier
-import com.ascend.feature.dashboard.prototype.StatusClassVariant
 import com.ascend.feature.dashboard.prototype.StatusEventOverlay
 import com.ascend.feature.dashboard.prototype.StatusOverlayKind
 import com.ascend.feature.dashboard.prototype.StatusPresentationPlan
@@ -63,6 +63,11 @@ object StatusComposition {
             "berserker" -> StatusClassVariant.BERSERKER
             "monk" -> StatusClassVariant.MONK
             "mage" -> StatusClassVariant.MAGE
+            "assassin" -> StatusClassVariant.ASSASSIN
+            "fighter" -> StatusClassVariant.FIGHTER
+            "ranger" -> StatusClassVariant.RANGER
+            "guardian" -> StatusClassVariant.GUARDIAN
+            // null, unknown ids, and the retired `magician` all stay Neutral.
             else -> StatusClassVariant.NEUTRAL
         }
 

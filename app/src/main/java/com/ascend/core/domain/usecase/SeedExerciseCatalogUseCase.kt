@@ -7,9 +7,10 @@ import com.ascend.core.model.ObjectiveType
 import javax.inject.Inject
 
 /**
- * Seeds the built-in exercise library (idempotent). Uses stable ids so an upsert
- * refreshes definitions without duplicating rows; runs only when the catalog is
- * empty to avoid clobbering user edits later.
+ * Seeds the built-in exercise library (idempotent). Uses stable ids so each catalog
+ * row is inserted only when that id is absent. Existing rows — including edits to
+ * built-in exercises and user-created exercises — are never overwritten or duplicated.
+ * Re-running once every catalog id is present is a no-op.
  */
 class SeedExerciseCatalogUseCase
     @Inject
@@ -17,9 +18,11 @@ class SeedExerciseCatalogUseCase
         private val exerciseDao: ExerciseDao,
     ) {
         suspend operator fun invoke() {
-            if (exerciseDao.count() > 0) return
+            val existingIds = exerciseDao.ids().toSet()
+            val missing = CATALOG.filter { it.id !in existingIds }
+            if (missing.isEmpty()) return
             val ts = System.currentTimeMillis()
-            exerciseDao.upsertAll(CATALOG.map { it.toEntity(ts) })
+            exerciseDao.upsertAll(missing.map { it.toEntity(ts) })
         }
 
         private data class Seed(
@@ -184,6 +187,89 @@ class SeedExerciseCatalogUseCase
                         "seconds",
                         "MOBILITY,RECOVERY",
                         preferredSetSize = 90,
+                    ),
+                    // Training Grounds Phase 1 (GAEP-29 TG-1): six foundational cardio/combat rows.
+                    Seed(
+                        "ex-walk",
+                        "Walking",
+                        "Cardio",
+                        AttributeType.ENDURANCE,
+                        ObjectiveType.DURATION,
+                        "seconds",
+                        "STEADY_STATE_CARDIO",
+                    ),
+                    Seed(
+                        "ex-treadmill-walk",
+                        "Treadmill Walk",
+                        "Cardio",
+                        AttributeType.ENDURANCE,
+                        ObjectiveType.DURATION,
+                        "seconds",
+                        "STEADY_STATE_CARDIO",
+                    ),
+                    Seed(
+                        "ex-treadmill-run",
+                        "Treadmill Run",
+                        "Cardio",
+                        AttributeType.ENDURANCE,
+                        ObjectiveType.DURATION,
+                        "seconds",
+                        "STEADY_STATE_CARDIO",
+                    ),
+                    Seed(
+                        "ex-indoor-cycling",
+                        "Indoor Cycling",
+                        "Cardio",
+                        AttributeType.ENDURANCE,
+                        ObjectiveType.DURATION,
+                        "seconds",
+                        "STEADY_STATE_CARDIO",
+                    ),
+                    Seed(
+                        "ex-swimming",
+                        "Swimming",
+                        "Cardio",
+                        AttributeType.ENDURANCE,
+                        ObjectiveType.DURATION,
+                        "seconds",
+                        "AQUATIC,STEADY_STATE_CARDIO",
+                    ),
+                    Seed(
+                        "ex-boxing",
+                        "Boxing",
+                        "Combat",
+                        AttributeType.ENDURANCE,
+                        ObjectiveType.DURATION,
+                        "seconds",
+                        "COMBAT,HIGH_INTENSITY_CARDIO",
+                    ),
+                    // P4 combat rows (approved 11/21), included in TG-1 per Matthew's override.
+                    Seed(
+                        "ex-shadowbox",
+                        "Shadowboxing",
+                        "Combat",
+                        AttributeType.AGILITY,
+                        ObjectiveType.DURATION,
+                        "seconds",
+                        "COMBAT,HIGH_INTENSITY_CARDIO,EXPLOSIVE",
+                    ),
+                    Seed(
+                        "ex-heavybag",
+                        "Heavy Bag Rounds",
+                        "Combat",
+                        AttributeType.ENDURANCE,
+                        ObjectiveType.DURATION,
+                        "seconds",
+                        "COMBAT,HIGH_INTENSITY_CARDIO,MUSCULAR_ENDURANCE",
+                    ),
+                    Seed(
+                        "ex-footwork",
+                        "Footwork Drills",
+                        "Agility",
+                        AttributeType.AGILITY,
+                        ObjectiveType.DURATION,
+                        "seconds",
+                        "COMBAT,EXPLOSIVE,BALANCE",
                     ),
                 )
         }

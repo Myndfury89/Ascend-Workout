@@ -19,6 +19,8 @@ import javax.inject.Inject
 data class YourAscendedUiState(
     val loading: Boolean = true,
     val figureClass: AscendedClass? = null,
+    /** The player's current primary class name, shown as the page title. Null when unbound. */
+    val className: String? = null,
     val bodyBase: BodyBase? = null,
     val needsBodyBaseChoice: Boolean = false,
     val reducedMotion: Boolean = false,
@@ -35,7 +37,7 @@ class YourAscendedViewModel
     @Inject
     constructor(
         private val playerRepository: PlayerRepository,
-        classRepository: ClassRepository,
+        private val classRepository: ClassRepository,
     ) : ViewModel() {
         private val userId = LOCAL_USER_ID
 
@@ -45,9 +47,12 @@ class YourAscendedViewModel
                 playerRepository.observeAvatarBodyBase(userId),
             ) { selection, bodyBaseToken ->
                 val bodyBase = bodyBaseToken?.let { token -> runCatching { BodyBase.valueOf(token) }.getOrNull() }
+                // Read-only name lookup: the definition is DB-seeded data, not a progression mutator.
+                val className = classRepository.definition(selection.primaryClassId)?.name
                 YourAscendedUiState(
                     loading = false,
                     figureClass = productionAvatarClassOf(selection.primaryClassId),
+                    className = className,
                     bodyBase = bodyBase,
                     needsBodyBaseChoice = bodyBase == null,
                     reducedMotion = false,
@@ -65,14 +70,20 @@ class YourAscendedViewModel
     }
 
 /**
- * Map a persisted class id to a production avatar class. Only berserker/monk/mage are
- * production-selectable; unbound or any not-yet-shipped class resolves to null → the neutral base
- * figure. Future classes (assassin/fighter/ranger/guardian) are never exposed as production art.
+ * Map a persisted class id to a production avatar class. All seven classes are production figures
+ * (PR 8): the three starters plus the four Pathways classes (assassin/fighter/ranger/guardian).
+ * Unbound, the retired `magician`, and any unknown id resolve to null → the neutral base figure.
+ * Each class figure resolves its own art when present and otherwise falls back to the shared base
+ * body (see [com.ascend.feature.ascended.presentation.AscendedFigure]).
  */
 internal fun productionAvatarClassOf(classId: String?): AscendedClass? =
     when (classId) {
         "berserker" -> AscendedClass.BERSERKER
         "monk" -> AscendedClass.MONK
         "mage" -> AscendedClass.MAGE
+        "assassin" -> AscendedClass.ASSASSIN
+        "fighter" -> AscendedClass.FIGHTER
+        "ranger" -> AscendedClass.RANGER
+        "guardian" -> AscendedClass.GUARDIAN
         else -> null
     }

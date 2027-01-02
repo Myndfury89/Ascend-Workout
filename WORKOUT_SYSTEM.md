@@ -15,8 +15,9 @@ A seeded, offline library of movements. Each entry declares:
 - `isWeighted` — whether the movement is normally loaded with external weight.
 
 `SeedExerciseCatalogUseCase` seeds the built‑in list with **stable ids**
-(`ex‑pushup`, `ex‑plank`, …) and is idempotent — it only seeds when the catalog is
-empty, so it never duplicates rows or clobbers later edits.
+(`ex‑pushup`, `ex‑plank`, …) and is idempotent — it inserts only catalog rows whose
+ids are absent, so it never duplicates rows or clobbers later edits or user‑created
+exercises.
 
 ## Logging a session
 
@@ -25,6 +26,13 @@ stores its raw measurement (`reps` / `weight` / `durationSeconds` / `distance`) 
 a denormalised **`volume`** (the training value in the set's unit) used to grow the
 exercise's primary attribute. The UI creates the backing workout lazily on the first
 set, so an abandoned draft never persists an empty session.
+
+A `DISTANCE` set (Running, Rowing) may optionally carry a **time** entered as `mm:ss`.
+When present it is stored as `durationSeconds` beside `distance` so pace evidence can be
+derived; `volume` stays the distance, so XP and attribute math are unchanged. Leaving the
+time blank logs distance only, exactly as before. Note that per-set time does not change
+the workout-level duration used for XP/Endurance — that is still the span from the first
+to the last set (zero for a single-set workout).
 
 ```
 Session "Upper Body" (MODERATE)

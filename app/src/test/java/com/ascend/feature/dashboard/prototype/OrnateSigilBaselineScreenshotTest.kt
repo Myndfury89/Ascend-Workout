@@ -8,6 +8,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
+import com.ascend.core.designsystem.sigil.MedallionGlyph
+import com.ascend.core.designsystem.sigil.OrnateSigil
+import com.ascend.core.designsystem.sigil.OrnateSigilAnimation
+import com.ascend.core.designsystem.sigil.OrnateSigilState
+import com.ascend.core.designsystem.sigil.RankTier
+import com.ascend.core.designsystem.sigil.SigilOpacityProfile
+import com.ascend.core.designsystem.sigil.SigilRotationProfile
+import com.ascend.core.designsystem.sigil.StatusClassVariant
 import com.ascend.core.designsystem.theme.AscendTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -85,10 +93,24 @@ class OrnateSigilBaselineScreenshotTest(
         private const val SETTLED_PLAYER_RING = 0.62f
         private const val SETTLED_CLASS_RING = 0.38f
 
+        /**
+         * The original four accent identities (Neutral + three starters). The four Pathways classes
+         * (Assassin, Fighter, Ranger, Guardian) added in PR 8 are golden-covered by
+         * `StatusClassSigilScreenshotTest`, which drives the ornate sigil per [ClassKey]; this baseline
+         * stays on the four it has recorded goldens for so PR 8 neither drifts nor adds sigil goldens.
+         */
+        private val BASELINE_VARIANTS =
+            listOf(
+                StatusClassVariant.NEUTRAL,
+                StatusClassVariant.BERSERKER,
+                StatusClassVariant.MONK,
+                StatusClassVariant.MAGE,
+            )
+
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}_{1}")
         fun params(): List<Array<Any>> =
-            StatusClassVariant.entries.flatMap { variant ->
+            BASELINE_VARIANTS.flatMap { variant ->
                 listOf(RankTier.INITIATE, RankTier.GOLD, RankTier.MYTHIC).map { arrayOf<Any>(variant, it) }
             }
     }

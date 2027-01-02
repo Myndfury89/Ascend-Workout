@@ -20,12 +20,24 @@ behavior (the 200‑push‑up acceptance test still passes unchanged).
 
 ## Data‑driven, seed‑configured
 
-- **Classes** are seeded from `ClassCatalog` (Berserker, Monk, Magician — the single
-  tunable source of balancing defaults) into a DB `class_definition` table, so they
-  can be updated independently of player progression. The engine reads a
-  `ClassDefinition`; it never branches on a class id. Further classes (Assassin,
-  Fighter, Tidewalker, Ranger, Guardian) can be added as seed rows without touching
-  calculation logic.
+- **Classes** are seeded from `ClassCatalog` — the single tunable source of balancing
+  defaults — into a DB `class_definition` table. As of Pathways PR 5 there are **seven**
+  seeded classes: the three starters **Berserker, Monk, Mage** (`startsAwake = true`) plus
+  **Assassin, Fighter, Ranger, Guardian** (`startsAwake = false`). Seeding inserts catalog
+  ids that are missing and leaves existing rows — including edits — untouched, so
+  definitions stay independent of player progression. The engine reads a `ClassDefinition`;
+  it never branches on a class id, so further classes can be added as seed rows without
+  touching calculation logic.
+- **Awakening gates usability, not the catalog.** Every class is a real definition, but a
+  non-starter is **Locked** until a permanent per-user awakening row is recorded — earned
+  from Build affinity (`EvaluateClassAwakeningUseCase`) or an onboarding recommendation. The
+  definitions are seeded once at app start (`ClassAwakeningObserver.start`), so an existing
+  install gains the four new rows without overwriting edits or progression.
+- The four promoted classes use the approved **Option B** attribute multipliers
+  (STR/END/AGI/DIS/REC): Assassin `0.85/0.85/1.50/1.30/0.70`, Fighter `1.35/1.30/1.20/0.85/0.75`,
+  Ranger `0.75/1.45/1.30/0.95/0.80`, Guardian `1.40/1.25/0.70/1.15/1.35`. Their unique
+  proficiencies are Precision, Combat Rhythm, Pursuit and Fortitude; Class XP favored/neutral
+  stays `1.30 / 0.75` for every class.
 - **Affinity** is computed from **activity tags** (`BODYWEIGHT`, `HEAVY_STRENGTH`,
   `STEADY_STATE_CARDIO`, …) carried on each exercise — tag overlap, not
   class‑specific conditionals. New classes/activities need zero engine changes.
@@ -93,13 +105,51 @@ respecialization‑quest gate (the full flow is a later phase). Every change app
 `class_history` (previous selection closed, new one opened). **Switching never deletes
 earned Class XP or unique proficiency** — the ledgers are immutable and keyed by class.
 
+### Equipping from the Your Ascended class sheet (PR 7)
+
+The player equips an awake class from the **class sheet** on Your Ascended
+(`feature/ascended/classsheet/`). `ClassSheetViewModel` lists every enabled class once —
+equipped first, then awake (starters first, then by name), then Locked by coverage then name —
+and equipping writes **only** through `ClassRepository.setClasses(…, changeSource = MANUAL,
+selectionReason = "class_sheet")`, so every class's ledgers survive the switch. Awakening is
+re-checked at write time (`ClassAwakeningRepository.isAwake`), so a Locked class can never be
+equipped even if the row is stale; a Locked tap writes nothing and surfaces a refusal. Your
+Ascended stays presentation-only — the sheet owns the single write, guarded by
+`YourAscendedArchitectureTest`. Locked rows use `SigilState.Locked` (desaturated, 50% alpha), a
+"Locked" chip and two progress lines from the pure `LockedProgressFormatter` ("Coverage X% of 50%
+needed" + the defining-trait stage), state carried in the row's accessibility description, not by
+colour alone (D1, 2026-12-01). **X5** routes Your Ascended into production navigation: it is reached
+from Status (the "Your Ascended" action below "View your build") and pushed with a Back affordance —
+no new bottom tab — so release builds open the figure and the class sheet with no debug launcher. The
+**debug-only** `YourAscendedDebugActivity` ("Ascend · Your Ascended (debug)") remains in the debug
+source set for Visuals review only and is never in the production graph (D-PR7-2, Option A).
+
+## Awakening
+
+A class can be chosen once it is awake. Berserker, Monk, and Mage start awake because their
+definitions set `startsAwake`; that flag does not write a `class_awakening` row and does not
+change Class XP multipliers. `EvaluateClassAwakeningUseCase` writes a permanent
+`BUILD_AFFINITY` row when a cached Build snapshot marks a defined, enabled class as
+dominant-eligible (coverage gate and defining trait, already decided by `BuildAffinityCalculator`).
+Classes with no definition are ignored, so an unseeded signature cannot awaken early. A later
+snapshot never revokes the row, and the evaluator awards no XP, proficiency, or selection.
+`ClassAwakeningObserver` runs that pass from `AscendApplication` once per snapshot `computedAt`.
+
+Onboarding writes `ONBOARDING_RECOMMENDATION` for the recommended class only when the player
+picks that class and it is not already awake. Picking any other awake class saves that class and
+leaves the recommendation asleep. The class step offers definitions that are awake or are the
+current recommendation; any other id is refused. Changing answers replaces a pick that is no
+longer selectable with the new recommendation.
+
 ## Class recommendation (`ClassRecommendationEngine`)
 
 Maps plain‑language goals + preferred training style (from the Awakening onboarding,
 passed in as signals) onto a ranked, **explainable** suggestion — scored by tag +
 keyword overlap against the class definitions, never per‑class conditionals. It only
 recommends: it returns the top class, its score and reasons, plus ranked alternatives,
-and the actual selection stays an explicit user action.
+and the actual selection stays an explicit user action. On a score tie, classes that
+start awake (`startsAwake`) rank ahead of the others, then display name A to Z, then
+id, so the ranking does not depend on the order of the input list.
 
 ## Persistence (schema v6)
 

@@ -30,11 +30,54 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
+      # Robolectric downloads these jars while tests run, without retrying. Have them in place first.
+      - name: Restore Robolectric jars
+        id: robolectric-jars
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-jars-${{ hashFiles('.github/scripts/fetch-robolectric-jars.sh') }}
+
+      - name: Fetch Robolectric jars
+        run: bash .github/scripts/fetch-robolectric-jars.sh
+
+      # Saved before the gates so that a failing test does not lose the download.
+      - name: Save Robolectric jars
+        if: steps.robolectric-jars.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.robolectric-jars.outputs.cache-primary-key }}
+
       - name: Run gates
         run: ./gradlew --no-daemon testDebugUnitTest assembleDebug ktlintCheck detekt
 
       - name: Verify screenshot goldens (Roborazzi)
         run: ./gradlew --no-daemon verifyRoborazziDebug --tests '*ScreenshotTest*'
+
+      - name: Build and verify isolated Stoneborne Beta
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon :app:assembleBeta
+          apk=app/build/outputs/apk/beta/app-beta.apk
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs "$apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/beta-info"
+          grep -F "package: name='com.ascend.beta'" "$RUNNER_TEMP/beta-info"
+          grep -Fx "application-label:'Stoneborne Beta'" "$RUNNER_TEMP/beta-info"
+          cp "$apk" Stoneborne-Beta.apk
+          sha256sum Stoneborne-Beta.apk >> "$GITHUB_STEP_SUMMARY"
+          echo "Temporary CI signature. Use disposable beta data only." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Stoneborne Beta
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Stoneborne-Beta-${{ github.run_number }}
+          path: Stoneborne-Beta.apk
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload screenshot diffs
         if: failure()

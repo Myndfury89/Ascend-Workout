@@ -1,18 +1,21 @@
 package com.ascend.core.domain.build
 
-/** The seven classes an Ascend build can resemble. Only the first three are currently playable. */
+/**
+ * The seven classes an Ascend build can resemble. All seven are real, seeded classes; whether a class
+ * is usable by a player is a per-user *awakening* fact (see [com.ascend.core.domain.classes.ClassAwakeningRepository]),
+ * not a property of the build vocabulary — so this enum carries no `active` flag.
+ */
 enum class BuildClass(
     val id: String,
     val displayName: String,
-    val active: Boolean,
 ) {
-    BERSERKER("berserker", "Berserker", active = true),
-    MONK("monk", "Monk", active = true),
-    MAGE("mage", "Mage", active = true),
-    ASSASSIN("assassin", "Assassin", active = false),
-    FIGHTER("fighter", "Fighter", active = false),
-    RANGER("ranger", "Ranger", active = false),
-    GUARDIAN("guardian", "Guardian", active = false),
+    BERSERKER("berserker", "Berserker"),
+    MONK("monk", "Monk"),
+    MAGE("mage", "Mage"),
+    ASSASSIN("assassin", "Assassin"),
+    FIGHTER("fighter", "Fighter"),
+    RANGER("ranger", "Ranger"),
+    GUARDIAN("guardian", "Guardian"),
     ;
 
     companion object {

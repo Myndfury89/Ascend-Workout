@@ -11,6 +11,39 @@ val secretsProperties =
 
 fun secretConfigValue(key: String): String = "\"${secretsProperties.getProperty(key).orEmpty()}\""
 
+// Visibility of the existing onboarding "Connect step history" suggestion only.
+// Default off for the initial seven-class beta in every variant. This does not
+// enable Health Connect integration, permissions, or sync. Pass
+// -Phealthconnect.onboardingSuggestion.enabled=true to restore the suggestion
+// in a local build. Keep the suggestion code.
+fun healthConnectOnboardingSuggestionEnabledField(default: Boolean = false): String {
+    val raw =
+        (project.findProperty("healthconnect.onboardingSuggestion.enabled") as String?)
+            ?.trim()
+            ?.lowercase()
+    val enabled =
+        when (raw) {
+            "true", "1", "yes" -> true
+            "false", "0", "no" -> false
+            else -> default
+        }
+    return enabled.toString()
+}
+
+// Community is excluded from the initial beta (Play internal testing). False for every build type
+// unless overridden. Re-enable a variant by setting the default below to true, or pass
+// -Pcommunity.enabled=true (debug and release stay independently configurable).
+fun communityEnabledField(default: Boolean = false): String {
+    val raw = (project.findProperty("community.enabled") as String?)?.trim()?.lowercase()
+    val enabled =
+        when (raw) {
+            "true", "1", "yes" -> true
+            "false", "0", "no" -> false
+            else -> default
+        }
+    return enabled.toString()
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -42,18 +75,51 @@ android {
         // Google Web (server) OAuth client id for the Credential Manager ID-token flow. Empty disables
         // the Google button gracefully; email/password still works.
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", secretConfigValue("GOOGLE_WEB_CLIENT_ID"))
+        buildConfigField(
+            "boolean",
+            "HEALTH_CONNECT_ONBOARDING_SUGGESTION_ENABLED",
+            healthConnectOnboardingSuggestionEnabledField(default = false),
+        )
+        // Community social surfaces (Account sign-in, friends, share settings, backend client).
+        // Overridden per build type below; default is off for the beta.
+        buildConfigField("boolean", "COMMUNITY_ENABLED", communityEnabledField(default = false))
     }
 
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
             isMinifyEnabled = false
+            buildConfigField(
+                "boolean",
+                "HEALTH_CONNECT_ONBOARDING_SUGGESTION_ENABLED",
+                healthConnectOnboardingSuggestionEnabledField(default = false),
+            )
+            buildConfigField("boolean", "COMMUNITY_ENABLED", communityEnabledField(default = false))
+        }
+        create("beta") {
+            applicationIdSuffix = ".beta"
+            versionNameSuffix = "-beta"
+            isDebuggable = false
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+            // Keep sideloaded test sessions independent of any configured backend.
+            buildConfigField("String", "SUPABASE_URL", "\"\"")
+            buildConfigField("String", "SUPABASE_ANON_KEY", "\"\"")
+            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"\"")
+            buildConfigField("boolean", "COMMUNITY_ENABLED", "false")
         }
         release {
             isMinifyEnabled = true
+            buildConfigField("boolean", "COMMUNITY_ENABLED", communityEnabledField(default = false))
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
+            )
+            buildConfigField(
+                "boolean",
+                "HEALTH_CONNECT_ONBOARDING_SUGGESTION_ENABLED",
+                healthConnectOnboardingSuggestionEnabledField(default = false),
             )
         }
     }

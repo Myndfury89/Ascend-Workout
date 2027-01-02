@@ -31,9 +31,24 @@ Run everything:
 
 **Class system (pure + Robolectric):**
 - `ClassProgressionCalculatorTest` — tag affinity, class‑XP interpolation, attribute reshaping (no invented attributes, zero stays zero), unique proficiency (favored vs zero)
-- `ClassRecommendationEngineTest` — plain‑language goals → explainable, non‑locking recommendation (Berserker / Monk / Magician)
+- `ClassCatalogSevenClassTest` — the seven-class catalog: ids/order, approved titles, favored tags/styles frozen against the retired preview, each class's peak multiplier is a primary, the four new classes stay Locked, the three starters are unchanged, every definition maps to a BuildClass + signature, and the Assassin accent is `nightshade`
+- `OptionBMultiplierTest` — the four promoted classes carry the exact Option B multipliers across all twenty attributes; Option A values are rejected
+- `ClassProgressionPreferenceSevenClassTest` — every seeded class has a preference row with the approved favored dimensions; only Guardian discourages reduce-rest
+- `ClassRecommendationEngineTest` — plain‑language goals → explainable, non‑locking recommendation; score ties break by the starter flag, then name, then id; seven-class goldens (Endurance → Ranger, Speed & agility / Sport performance → Assassin, Maintenance ties to Mage over Guardian)
+- `EvaluateClassAwakeningUseCaseTest` — a defined dominant-eligible class awakens permanently (several at once, idempotent, never revoked); below-gate, defining-trait, undefined, disabled, and already-awake classes do not; no XP, proficiency, or selection writes; evidence stores coverage, the coverage gate, and the defining trait
+- `ClassAwakeningObserverTest` — a new Build snapshot is evaluated once per `computedAt`; upstream and evaluator failures are swallowed; `start` seeds missing definitions once and is idempotent
+- `OnboardingClassSelectabilityTest` — starters and the current recommendation are selectable; a locked non-recommended class is not; an id with no definition is not
+- `OnboardingViewModelTest` — picking the recommended non-starter records `ONBOARDING_RECOMMENDATION` and saves it; picking a starter does not awaken an unpicked recommendation; a non-selectable id is not saved; changing answers resets a stale locked pick
 - `ClassRepositoryTest` — DB seed loads + round‑trips, class switch records history and **preserves earned Class XP**, class progress derivation
+- `ClassSeedInsertMissingTest` — an existing install keeps edited and custom class rows, gains only missing catalog classes, leaves selection and Class XP / proficiency untouched, and treats a repeat seed as a no‑op
+- `ExerciseSeedInsertMissingTest` — missing catalog exercises are inserted; edited built‑ins and user‑created exercises stay as stored; a repeat seed does not duplicate rows
 - `ClassRewardFlowTest` — Monk vs Berserker vs Magician on real workouts: **class‑neutral Player XP**, class‑shaped attributes/Class XP/unique proficiency, secondary 50% allocation, non‑favored nonzero Class XP, idempotency, and event enqueue
+- `NewClassRewardFlowTest` — Assassin / Fighter / Ranger / Guardian on a real push‑up workout: Option B attribute scaling (Strength/Discipline goldens), **class‑neutral Player XP** matching a starter, and a Class XP line per class
+- `ClassSheetViewModelTest` (PR 7) — the sheet lists all seven classes with awake/locked state and each class's own sigil; equipping an awake class writes primary via **`setClasses` with MANUAL / `class_sheet`**; a Locked class is refused and writes nothing; **switching preserves every class's Class XP and proficiency ledgers**; current‑class is a no‑op; a secondary equal to the new primary is cleared; a class awakened while the sheet is open becomes selectable; history records the switch
+- `LockedProgressFormatterTest` (PR 7, pure) — Locked copy (D1): no‑snapshot message; coverage "X% of 50% needed" vs "met" at the gate; defining‑trait stage established / building (2 qualifying days) / no qualifying training; rounding matches Build Analysis
+- `SevenClassMatrixTest` (PR 12) — one run per catalog class through the production class sheet and workout completion: Locked refuses to equip, awakening neither equips nor grants XP, and Class XP survives switching away and back
+- `AwakeningOverrideReleaseGuardTest` / `AwakeningOverrideRequestTest` (PR 11) — the debug awakening override is absent from release-bound sources and only ever selects real Locked classes
+- `DebugYourAscendedLauncherTest` (PR 7) — **release safety**: the release‑bound source sets (`main` + `release`) and the main manifest never reference `YourAscendedDebugActivity`; the debug source set declares it (D‑PR7‑2, Option A)
 
 **Daily Quests — customizable targets + interval scheduling (pure + Robolectric):**
 - `QuestTargetValidatorTest` / `CreateQuestFromTemplateFlowTest` — range validation, high‑target confirmation, create‑from‑template, recurring, save‑custom, reduce/increase target after progress, seed loads
@@ -63,6 +78,24 @@ Run everything:
 
 **UI (Robolectric + Compose test):**
 - `ActiveQuestScreenTest` — renders progress, quick‑add fires with the tapped amount, complete button invokes completion, deleting a set invokes delete
+- `ClassSheetRenderTest` (PR 7) — a Locked row is announced as locked with its progress; tapping a Locked row does not equip; tapping an awake row asks to confirm then equips; the equipped class is marked "Equipped"
+- `YourAscendedContentRenderTest` (PR 7 additions) — "Change class" opens the class sheet; a new‑class primary shows its name, not "Unbound"
+- `YourAscendedArchitectureTest` (PR 7 addition) — the class‑sheet package is scanned, and the only write on the Your Ascended surface is `setClasses`, confined to `ClassSheetViewModel`
+
+## Seven-class device checklist
+
+Use a debug build on an emulator or a disposable profile. Awakening is permanent, so never run this on
+an install whose data matters.
+
+1. Note the equipped class and its Class XP. In the class sheet, confirm Assassin, Fighter, Ranger and
+   Guardian are Locked and that tapping one does nothing.
+2. Awaken them: open **Ascend · Awaken classes (debug)**, or run
+   `adb shell am start -n com.ascend.debug/com.ascend.debug.AwakeningOverrideActivity --es awaken all`.
+3. For each of the seven classes: start to equip it and cancel (nothing changes), then equip it. Check
+   the figure, title, sigil and proficiency name on Status and Your Ascended.
+4. Log and finish one workout. Only the equipped class gains Class XP.
+5. Force-stop and reopen. The class is still equipped. Switch back to the first class and confirm its
+   Class XP is unchanged.
 
 ## Strategy
 

@@ -1,12 +1,12 @@
 package com.ascend.feature.dashboard
 
+import com.ascend.core.designsystem.sigil.RankTier
+import com.ascend.core.designsystem.sigil.StatusClassVariant
 import com.ascend.core.model.AttributeType
 import com.ascend.core.model.ProgressionEvent
 import com.ascend.core.model.ProgressionEventType
 import com.ascend.core.model.Rank
 import com.ascend.core.model.XpSourceType
-import com.ascend.feature.dashboard.prototype.RankTier
-import com.ascend.feature.dashboard.prototype.StatusClassVariant
 import com.ascend.feature.dashboard.prototype.StatusOverlayKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,8 +61,35 @@ class StatusCompositionTest {
         assertEquals(StatusClassVariant.BERSERKER, StatusComposition.variantOf("berserker"))
         assertEquals(StatusClassVariant.MONK, StatusComposition.variantOf("monk"))
         assertEquals(StatusClassVariant.MAGE, StatusComposition.variantOf("mage"))
+        assertEquals(StatusClassVariant.ASSASSIN, StatusComposition.variantOf("assassin"))
+        assertEquals(StatusClassVariant.FIGHTER, StatusComposition.variantOf("fighter"))
+        assertEquals(StatusClassVariant.RANGER, StatusComposition.variantOf("ranger"))
+        assertEquals(StatusClassVariant.GUARDIAN, StatusComposition.variantOf("guardian"))
         assertEquals(StatusClassVariant.NEUTRAL, StatusComposition.variantOf(null))
         assertEquals(StatusClassVariant.NEUTRAL, StatusComposition.variantOf("mystery"))
+        // The retired id must never resurrect a class variant.
+        assertEquals(StatusClassVariant.NEUTRAL, StatusComposition.variantOf("magician"))
+    }
+
+    @Test
+    fun `all seven live class ids map to their own non-neutral variant with the approved copy`() {
+        val expected =
+            mapOf(
+                "berserker" to Triple(StatusClassVariant.BERSERKER, "Breaker of Limits", "Force"),
+                "monk" to Triple(StatusClassVariant.MONK, "Master of the Vessel", "Body Mastery"),
+                "mage" to Triple(StatusClassVariant.MAGE, "Channeler of Vitality", "Energy Control"),
+                "assassin" to Triple(StatusClassVariant.ASSASSIN, "Blade of the Instant", "Precision"),
+                "fighter" to Triple(StatusClassVariant.FIGHTER, "Champion of the Round", "Combat Rhythm"),
+                "ranger" to Triple(StatusClassVariant.RANGER, "Walker of the Long Road", "Pursuit"),
+                "guardian" to Triple(StatusClassVariant.GUARDIAN, "Bulwark of the Line", "Fortitude"),
+            )
+        expected.forEach { (id, triple) ->
+            val (variant, title, proficiency) = triple
+            assertEquals(variant, StatusComposition.variantOf(id))
+            assertFalse("$id must not fall through to Neutral", variant == StatusClassVariant.NEUTRAL)
+            assertEquals(title, variant.classTitle)
+            assertEquals(proficiency, variant.proficiencyName)
+        }
     }
 
     @Test

@@ -39,8 +39,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ascend.core.common.CommunityAccess
+import com.ascend.core.common.CommunityFeatures
+import com.ascend.core.designsystem.component.DeviceStorageNotice
 import com.ascend.core.designsystem.motion.MotionSpec
 import com.ascend.core.designsystem.sigil.SigilState
+import com.ascend.core.designsystem.sigil.StatusClassVariant
+import com.ascend.core.designsystem.sigil.classAccent
+import com.ascend.core.designsystem.sigil.classKey
+import com.ascend.core.designsystem.theme.StatusPalette
 import com.ascend.feature.dashboard.prototype.AttributeMeters
 import com.ascend.feature.dashboard.prototype.BreakthroughBurst
 import com.ascend.feature.dashboard.prototype.BurstMode
@@ -51,15 +58,11 @@ import com.ascend.feature.dashboard.prototype.IdentityBlock
 import com.ascend.feature.dashboard.prototype.ProficiencyBlock
 import com.ascend.feature.dashboard.prototype.ProgressionBars
 import com.ascend.feature.dashboard.prototype.StatusAtmosphere
-import com.ascend.feature.dashboard.prototype.StatusClassVariant
 import com.ascend.feature.dashboard.prototype.StatusFog
 import com.ascend.feature.dashboard.prototype.StatusOverlayKind
-import com.ascend.feature.dashboard.prototype.StatusPalette
 import com.ascend.feature.dashboard.prototype.StatusParticleField
 import com.ascend.feature.dashboard.prototype.StatusPrototypeData
 import com.ascend.feature.dashboard.prototype.StatusPrototypeMotion
-import com.ascend.feature.dashboard.prototype.classAccent
-import com.ascend.feature.dashboard.prototype.classKey
 import com.ascend.feature.dashboard.prototype.sigilDescription
 import com.ascend.feature.dashboard.sigil.ClassSigil
 import com.ascend.feature.dashboard.sigil.SigilBeat
@@ -76,9 +79,11 @@ private const val ATTRIBUTE_COUNT = 5
  * ProgressionEventQueue drained on real quest/workout completions, exactly once. Reduced motion
  * collapses every tween and stops all ambient animation.
  */
+@Suppress("FunctionNaming", "LongMethod")
 @Composable
 fun StatusScreen(
     onViewBuild: () -> Unit = {},
+    onYourAscended: () -> Unit = {},
     onAccount: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: StatusMotionViewModel = hiltViewModel(),
@@ -145,7 +150,7 @@ fun StatusScreen(
         label = "sweep",
     )
 
-    Box(modifier.fillMaxSize().background(StatusPalette.groundDeep)) {
+    Box(modifier.fillMaxSize()) {
         StatusAtmosphere(sweep = sweep)
         StatusFog(running = ambient)
         StatusParticleField(running = ambient)
@@ -162,13 +167,20 @@ fun StatusScreen(
                 onReducedMotionChange = viewModel::setReducedMotion,
             )
             Spacer(Modifier.height(12.dp))
-            OutlinedButton(onClick = onViewBuild, modifier = Modifier.fillMaxWidth()) {
-                Text("View your build")
-            }
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(onClick = onAccount, modifier = Modifier.fillMaxWidth()) {
-                Text("Account")
-            }
+            StatusUtilityActions(
+                communityEnabled = CommunityFeatures.isEnabled,
+                onViewBuild = onViewBuild,
+                onYourAscended = onYourAscended,
+                onAccount = onAccount,
+            )
+            Spacer(Modifier.height(20.dp))
+            // Persistent on-device storage notice below the core Status content, so existing users
+            // (who never see onboarding again) can still discover where their data lives.
+            DeviceStorageNotice(
+                containerColor = Color(0xFF10151F).copy(alpha = 0.85f),
+                borderColor = StatusPalette.label,
+                textColor = StatusPalette.infoLine,
+            )
             Spacer(Modifier.height(28.dp))
         }
 
@@ -177,22 +189,27 @@ fun StatusScreen(
         // queue (markConsumed already ran after the plan); the optional dismiss only hides it locally
         // and changes no rewards or queue state. Reset per batch so a new completion shows again.
         val questSummary = data.questComplete
-        if (questSummary != null) {
-            var questDismissed by remember(state.pendingBatch) { mutableStateOf(false) }
-            val questReveal = if (questDismissed) 0f else motion.questWindowReveal.value
-            if (questReveal > 0.001f) {
-                Box(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
-                    QuestCompleteHud(
-                        summary = questSummary,
-                        accent = accent,
-                        reveal = questReveal,
-                        pulse = if (reduced) 1f else motion.questWindowPulse.value,
-                        onDismiss = { questDismissed = true },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+        var questDismissed by remember(state.pendingBatch) { mutableStateOf(false) }
+        val questReveal = if (questSummary == null || questDismissed) 0f else motion.questWindowReveal.value
+        val questHudVisible = questSummary != null && questReveal > 0.001f
+        if (questSummary != null && questHudVisible) {
+            Box(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+                QuestCompleteHud(
+                    summary = questSummary,
+                    accent = accent,
+                    reveal = questReveal,
+                    pulse = if (reduced) 1f else motion.questWindowPulse.value,
+                    onDismiss = { questDismissed = true },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
+
+        StatusCinematicOverlay(
+            data = data,
+            batchKey = state.pendingBatch,
+            hidden = questHudVisible,
+        )
     }
 }
 
@@ -285,7 +302,7 @@ private fun StatusPanelContent(
     Box(Modifier.fillMaxWidth().clipToBounds()) {
         // The ornate seal sits BEHIND the readable content at low opacity — atmospheric.
         // Production ClassSigil: class-distinct geometry, only the ceremonial middle rotates, and
-        // reduced motion (fed through MotionSpec) stops every loop and settles to the end frame.
+        // reduced motion (read from the app-root LocalMotionSpec) stops every loop and settles to the end frame.
         ClassSigil(
             classKey = data.variant.classKey(),
             state = sigilState,
@@ -296,7 +313,6 @@ private fun StatusPanelContent(
                     .fillMaxWidth(0.98f)
                     .aspectRatio(1f)
                     .offset(y = (-28).dp),
-            motion = MotionSpec(reducedMotion = !ambient),
             host = statusSigilLayers(data, motion),
         )
         // Level-up breakthrough burst — radiates from the sigil centre during a major-unlock flash and
@@ -357,6 +373,38 @@ private fun StatusControls(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(checked = reducedMotion, onCheckedChange = onReducedMotionChange)
                 Text("  Reduced motion", color = StatusPalette.infoLine)
+            }
+        }
+    }
+}
+
+/**
+ * Status chrome actions below the framed panel. "View your build" is part of the core loop.
+ * "Your Ascended" opens the production Ascended surface (figure + class sheet) in release, with no
+ * debug launcher. "Account" is the only in-app path into Community (sign-in, friends, share settings)
+ * and is omitted when [communityEnabled] is false.
+ */
+@Suppress("FunctionNaming")
+@Composable
+internal fun StatusUtilityActions(
+    communityEnabled: Boolean,
+    onViewBuild: () -> Unit,
+    onAccount: () -> Unit,
+    modifier: Modifier = Modifier,
+    onYourAscended: () -> Unit = {},
+) {
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        OutlinedButton(onClick = onViewBuild, modifier = Modifier.fillMaxWidth()) {
+            Text("View your build")
+        }
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(onClick = onYourAscended, modifier = Modifier.fillMaxWidth()) {
+            Text("Your Ascended")
+        }
+        if (CommunityAccess.accountEntryVisible(communityEnabled)) {
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(onClick = onAccount, modifier = Modifier.fillMaxWidth()) {
+                Text("Account")
             }
         }
     }

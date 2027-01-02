@@ -23,18 +23,19 @@ import com.ascend.core.designsystem.motion.MotionSpec
 import com.ascend.core.designsystem.motion.MotionVerb
 import com.ascend.core.designsystem.motion.verbTween
 import com.ascend.core.designsystem.sigil.ClassKey
+import com.ascend.core.designsystem.sigil.MedallionGlyph
+import com.ascend.core.designsystem.sigil.OrnateSigil
+import com.ascend.core.designsystem.sigil.OrnateSigilAnimation
+import com.ascend.core.designsystem.sigil.OrnateSigilState
+import com.ascend.core.designsystem.sigil.RankTier
+import com.ascend.core.designsystem.sigil.SigilClassStyleCatalog
+import com.ascend.core.designsystem.sigil.SigilOpacityProfile
+import com.ascend.core.designsystem.sigil.SigilRotationProfile
 import com.ascend.core.designsystem.sigil.SigilState
 import com.ascend.core.designsystem.sigil.drifts
 import com.ascend.core.designsystem.sigil.entryFrame
 import com.ascend.core.designsystem.sigil.settledFrame
-import com.ascend.feature.dashboard.prototype.MedallionGlyph
-import com.ascend.feature.dashboard.prototype.OrnateSigil
-import com.ascend.feature.dashboard.prototype.OrnateSigilAnimation
-import com.ascend.feature.dashboard.prototype.OrnateSigilState
-import com.ascend.feature.dashboard.prototype.RankTier
-import com.ascend.feature.dashboard.prototype.SigilOpacityProfile
-import com.ascend.feature.dashboard.prototype.SigilRotationProfile
-import com.ascend.feature.dashboard.prototype.statusVariant
+import com.ascend.core.designsystem.sigil.statusVariant
 import kotlinx.coroutines.launch
 
 /** One full ambient revolution of the base layer; the class rotationFactor scales it. */
@@ -78,7 +79,7 @@ data class SigilHostLayers(
 /**
  * A class sigil driven by [state]. Built on [ClassSigilCatalog] data and the motion verbs; draws
  * through the existing [OrnateSigil] renderer with the production flags. Under reduced motion
- * ([MotionSpec.reducedMotion], which screens feed from the PR 2 reduced-motion controller) there is
+ * ([MotionSpec.reducedMotion], read from the app-root [LocalMotionSpec] by default) there is
  * no drift and every verb cross-fades straight to its settled frame.
  */
 @Suppress("FunctionNaming", "LongParameterList") // Compose convention: modifier/motion/host are optional.
@@ -104,8 +105,10 @@ fun ClassSigil(
             playerRing = readouts.playerRing,
             classRing = if (hasClass) readouts.classRing else null,
             activeMedallion = readouts.activeMedallion,
-            showProficiency = hasClass && readouts.showProficiency,
+            // No proficiency medallion for classes whose proficiency glyph is not designed yet.
+            showProficiency = hasClass && readouts.showProficiency && classKey.hasProficiencyGlyph(),
             newRankLayer = state.settledFrame().newRankLayer,
+            classKey = classKey,
         )
     val animation =
         OrnateSigilAnimation(
@@ -134,6 +137,8 @@ fun ClassSigil(
         warmAccents = true,
     )
 }
+
+private fun ClassKey.hasProficiencyGlyph(): Boolean = SigilClassStyleCatalog.styleFor(this).proficiencyGlyph != null
 
 private val RestBeat = SigilBeat(assembly = 1f, glow = 0f, wave = 0f)
 

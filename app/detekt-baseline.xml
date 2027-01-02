@@ -59,7 +59,7 @@
     <ID>FunctionNaming:BuildIdentityScreen.kt$@Composable fun BuildIdentityScreen( onBack: () -&gt; Unit = {}, viewModel: BuildIdentityViewModel = hiltViewModel(), )</ID>
     <ID>FunctionNaming:BuildIdentityScreen.kt$@Composable private fun Bar( fraction: Float, muted: Boolean, )</ID>
     <ID>FunctionNaming:BuildIdentityScreen.kt$@Composable private fun CharacteristicRow(score: CharacteristicScore)</ID>
-    <ID>FunctionNaming:BuildIdentityScreen.kt$@Composable private fun ClassAffinityRow( affinity: ClassAffinity, isDominant: Boolean, )</ID>
+    <ID>FunctionNaming:BuildIdentityScreen.kt$@Composable private fun ClassAffinityRow( affinity: ClassAffinity, isDominant: Boolean, awake: Boolean, )</ID>
     <ID>FunctionNaming:BuildIdentityScreen.kt$@Composable private fun CurrentClassChip( name: String, affinity: ClassAffinity?, )</ID>
     <ID>FunctionNaming:BuildIdentityScreen.kt$@Composable private fun SectionLabel(text: String)</ID>
     <ID>FunctionNaming:Buttons.kt$@Composable fun PrimaryActionButton( text: String, onClick: () -&gt; Unit, modifier: Modifier = Modifier, enabled: Boolean = true, )</ID>
@@ -106,19 +106,19 @@
     <ID>FunctionNaming:HudWindows.kt$@Composable private fun StatColumn( accent: Color, label: String, value: String, )</ID>
     <ID>FunctionNaming:LogWorkoutScreen.kt$@Composable fun LogWorkoutScreen( onBack: () -&gt; Unit, modifier: Modifier = Modifier, viewModel: LogWorkoutViewModel = hiltViewModel(), )</ID>
     <ID>FunctionNaming:LogWorkoutScreen.kt$@Composable private fun LoggedSetRow( index: Int, set: WorkoutSet, weightUnit: WeightUnit, onDelete: () -&gt; Unit, )</ID>
-    <ID>FunctionNaming:LogWorkoutScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun AddSetSection( exercises: List&lt;Exercise&gt;, weightUnit: WeightUnit, onAddSet: (Exercise, Int, Double?) -&gt; Unit, )</ID>
-    <ID>FunctionNaming:LogWorkoutScreen.kt$@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class) @Composable internal fun LogWorkoutContent( state: LogWorkoutUiState, onBack: () -&gt; Unit, onTitleChange: (String) -&gt; Unit, onDifficultyChange: (Difficulty) -&gt; Unit, onAddSet: (Exercise, Int, Double?) -&gt; Unit, onDeleteSet: (String) -&gt; Unit, onFinish: () -&gt; Unit, onDismissCompletion: () -&gt; Unit, modifier: Modifier = Modifier, weightUnit: WeightUnit = WeightUnit.KILOGRAMS, onWeightUnitChange: (WeightUnit) -&gt; Unit = {}, )</ID>
-    <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable fun ClassAffinityStep( draft: OnboardingDraft, affinity: ClassAffinityResult?, definitions: List&lt;ClassDefinition&gt;, onSelectClass: (String) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:LogWorkoutScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun AddSetSection( exercises: List&lt;Exercise&gt;, weightUnit: WeightUnit, onAddSet: (Exercise, Int, Double?, Long?) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:LogWorkoutScreen.kt$@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class) @Composable internal fun LogWorkoutContent( state: LogWorkoutUiState, onBack: () -&gt; Unit, onTitleChange: (String) -&gt; Unit, onDifficultyChange: (Difficulty) -&gt; Unit, onAddSet: (Exercise, Int, Double?, Long?) -&gt; Unit, onDeleteSet: (String) -&gt; Unit, onFinish: () -&gt; Unit, onDismissCompletion: () -&gt; Unit, modifier: Modifier = Modifier, weightUnit: WeightUnit = WeightUnit.KILOGRAMS, onWeightUnitChange: (WeightUnit) -&gt; Unit = {}, )</ID>
+    <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable fun ClassAffinityStep( draft: OnboardingDraft, affinity: ClassAffinityResult?, definitions: List&lt;ClassDefinition&gt;, selectable: Set&lt;String&gt; = definitions.map { it.id }.toSet(), onSelectClass: (String) -&gt; Unit, )</ID>
     <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun Badge( text: String, muted: Boolean = false, )</ID>
-    <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun ClassCard( def: ClassDefinition, recommended: Boolean, selected: Boolean, score: Double, maxScore: Double, rationale: String?, onSelect: () -&gt; Unit, onDetails: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun ClassCard( def: ClassDefinition, recommended: Boolean, selected: Boolean, score: Double, maxScore: Double, rationale: String?, selectable: Boolean, onSelect: () -&gt; Unit, onDetails: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun ClassCardFooter( selectable: Boolean, selected: Boolean, onDetails: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun ClassCardHeader( name: String, selected: Boolean, recommended: Boolean, selectable: Boolean, )</ID>
     <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun ClassDetailsDialog( def: ClassDefinition, onDismiss: () -&gt; Unit, )</ID>
     <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun DetailParagraph(text: String)</ID>
     <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun DetailSection( label: String, value: String, )</ID>
     <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun DetailsScaffold( title: String, subtitle: String, onDismiss: () -&gt; Unit, content: @Composable () -&gt; Unit, )</ID>
     <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun LabelledLine( label: String, value: String, valueAccent: Boolean = false, muted: Boolean = false, )</ID>
     <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun MatchIndicator( score: Double, maxScore: Double, )</ID>
-    <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun PreviewClassCard( preview: PreviewClass, onDetails: () -&gt; Unit, )</ID>
-    <ID>FunctionNaming:OnboardingClassSelection.kt$@Composable private fun PreviewDetailsDialog( preview: PreviewClass, onDismiss: () -&gt; Unit, )</ID>
     <ID>FunctionNaming:OnboardingComponents.kt$@Composable fun CenteredMessage( title: String, body: String, modifier: Modifier = Modifier, content: @Composable () -&gt; Unit = {}, )</ID>
     <ID>FunctionNaming:OnboardingComponents.kt$@Composable fun FieldBlock( label: String, content: @Composable () -&gt; Unit, )</ID>
     <ID>FunctionNaming:OnboardingComponents.kt$@Composable fun OnboardingHint(text: String)</ID>
@@ -233,8 +233,8 @@
     <ID>LongMethod:DailyResourceFixtures.kt$DailyResourceFixtures$fun inputs(scenario: DailyResourceScenario): ScenarioInputs</ID>
     <ID>LongMethod:DailyResourceHud.kt$@Composable fun DailyResourceHud( hp: DailyHpState, mp: DailyMpState, xp: XpState, modifier: Modifier = Modifier, )</ID>
     <ID>LongMethod:FakeStatusPrototype.kt$FakeStatusPrototype$fun dataFor( stateId: StatusPrototypeStateId, variant: StatusClassVariant, reducedMotion: Boolean, forceSecondary: Boolean = false, weightUnit: com.ascend.core.common.WeightUnit = com.ascend.core.common.WeightUnit.KILOGRAMS, ): StatusPrototypeData</ID>
-    <ID>LongMethod:LogWorkoutScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun AddSetSection( exercises: List&lt;Exercise&gt;, weightUnit: WeightUnit, onAddSet: (Exercise, Int, Double?) -&gt; Unit, )</ID>
-    <ID>LongMethod:LogWorkoutScreen.kt$@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class) @Composable internal fun LogWorkoutContent( state: LogWorkoutUiState, onBack: () -&gt; Unit, onTitleChange: (String) -&gt; Unit, onDifficultyChange: (Difficulty) -&gt; Unit, onAddSet: (Exercise, Int, Double?) -&gt; Unit, onDeleteSet: (String) -&gt; Unit, onFinish: () -&gt; Unit, onDismissCompletion: () -&gt; Unit, modifier: Modifier = Modifier, weightUnit: WeightUnit = WeightUnit.KILOGRAMS, onWeightUnitChange: (WeightUnit) -&gt; Unit = {}, )</ID>
+    <ID>LongMethod:LogWorkoutScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun AddSetSection( exercises: List&lt;Exercise&gt;, weightUnit: WeightUnit, onAddSet: (Exercise, Int, Double?, Long?) -&gt; Unit, )</ID>
+    <ID>LongMethod:LogWorkoutScreen.kt$@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class) @Composable internal fun LogWorkoutContent( state: LogWorkoutUiState, onBack: () -&gt; Unit, onTitleChange: (String) -&gt; Unit, onDifficultyChange: (Difficulty) -&gt; Unit, onAddSet: (Exercise, Int, Double?, Long?) -&gt; Unit, onDeleteSet: (String) -&gt; Unit, onFinish: () -&gt; Unit, onDismissCompletion: () -&gt; Unit, modifier: Modifier = Modifier, weightUnit: WeightUnit = WeightUnit.KILOGRAMS, onWeightUnitChange: (WeightUnit) -&gt; Unit = {}, )</ID>
     <ID>LongMethod:OnboardingComponents.kt$@Composable fun OnboardingScaffold( title: String, subtitle: String?, progressIndex: Int, progressTotal: Int, onBack: (() -&gt; Unit)?, onNext: (() -&gt; Unit)?, nextLabel: String = "Next", onSkip: (() -&gt; Unit)? = null, validationError: String? = null, content: @Composable () -&gt; Unit, )</ID>
     <ID>LongMethod:OrnateSigilGeometry.kt$fun buildOrnateGeometry( key: SigilGeometryKey, radiusPx: Float, ): OrnateSigilGeometry</ID>
     <ID>LongMethod:QuestRepositoryImpl.kt$QuestRepositoryImpl$override suspend fun completeQuest(questId: String): CompleteQuestResult</ID>
@@ -271,13 +271,13 @@
     <ID>LongParameterList:InitialQuestPlanGeneratorTest.kt$InitialQuestPlanGeneratorTest$( frequency: TrainingFrequency = TrainingFrequency.THREE_TO_FOUR_WEEKLY, equipment: Set&lt;Equipment&gt; = emptySet(), environment: TrainingEnvironment = TrainingEnvironment.HOME, availability: Availability = Availability(trainingDays = TrainingDaysPerWeek.THREE), limitations: Set&lt;Limitation&gt; = emptySet(), age: AgeSafetyCategory = AgeSafetyCategory.ADULT, goal: PrimaryGoal = PrimaryGoal.GENERAL_HEALTH, )</ID>
     <ID>LongParameterList:InitialQuestPlanGeneratorTest.kt$InitialQuestPlanGeneratorTest$( id: String, min: Int, max: Int, default: Int, step: Int, prefSet: Int, minSet: Int, warn: Int, unit: String = "reps", )</ID>
     <ID>LongParameterList:IntervalProgressTest.kt$IntervalProgressTest$( id: String, start: Long, end: Long, target: Double, current: Double, status: QuestIntervalStatus = QuestIntervalStatus.PENDING, )</ID>
-    <ID>LongParameterList:LogWorkoutScreen.kt$( state: LogWorkoutUiState, onBack: () -&gt; Unit, onTitleChange: (String) -&gt; Unit, onDifficultyChange: (Difficulty) -&gt; Unit, onAddSet: (Exercise, Int, Double?) -&gt; Unit, onDeleteSet: (String) -&gt; Unit, onFinish: () -&gt; Unit, onDismissCompletion: () -&gt; Unit, modifier: Modifier = Modifier, weightUnit: WeightUnit = WeightUnit.KILOGRAMS, onWeightUnitChange: (WeightUnit) -&gt; Unit = {}, )</ID>
+    <ID>LongParameterList:LogWorkoutScreen.kt$( state: LogWorkoutUiState, onBack: () -&gt; Unit, onTitleChange: (String) -&gt; Unit, onDifficultyChange: (Difficulty) -&gt; Unit, onAddSet: (Exercise, Int, Double?, Long?) -&gt; Unit, onDeleteSet: (String) -&gt; Unit, onFinish: () -&gt; Unit, onDismissCompletion: () -&gt; Unit, modifier: Modifier = Modifier, weightUnit: WeightUnit = WeightUnit.KILOGRAMS, onWeightUnitChange: (WeightUnit) -&gt; Unit = {}, )</ID>
     <ID>LongParameterList:MpEvidenceResolverTest.kt$MpEvidenceResolverTest$( source: TrainingDurationSource, minutes: Int, startMin: Long = 0, stableSessionId: String? = null, externalRecordId: String? = null, sourceApplication: String? = null, classification: WorkoutKind = WorkoutKind.UNKNOWN, )</ID>
     <ID>LongParameterList:MulticlassRewardCalculator.kt$MulticlassRewardCalculator$( def: ClassDefinition, slot: ClassSlot, allocation: Double, activityTags: Set&lt;String&gt;, basePlayerXp: Long, baseMagnitude: Long, )</ID>
-    <ID>LongParameterList:OnboardingClassSelection.kt$( def: ClassDefinition, recommended: Boolean, selected: Boolean, score: Double, maxScore: Double, rationale: String?, onSelect: () -&gt; Unit, onDetails: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:OnboardingClassSelection.kt$( def: ClassDefinition, recommended: Boolean, selected: Boolean, score: Double, maxScore: Double, rationale: String?, selectable: Boolean, onSelect: () -&gt; Unit, onDetails: () -&gt; Unit, )</ID>
     <ID>LongParameterList:OnboardingComponents.kt$( title: String, subtitle: String?, progressIndex: Int, progressTotal: Int, onBack: (() -&gt; Unit)?, onNext: (() -&gt; Unit)?, nextLabel: String = "Next", onSkip: (() -&gt; Unit)? = null, validationError: String? = null, content: @Composable () -&gt; Unit, )</ID>
     <ID>LongParameterList:OnboardingPickers.kt$( title: String, error: String?, onClear: () -&gt; Unit, onCancel: () -&gt; Unit, onConfirm: () -&gt; Unit, content: @Composable () -&gt; Unit, )</ID>
-    <ID>LongParameterList:OnboardingViewModel.kt$OnboardingViewModel$( private val onboardingRepository: OnboardingRepository, private val playerRepository: PlayerRepository, private val classRepository: ClassRepository, private val questTemplateRepository: QuestTemplateRepository, private val ageClassifier: AgeSafetyClassifier, private val affinityAssessor: ClassAffinityAssessor, private val planGenerator: InitialQuestPlanGenerator, private val assessmentSuggester: AssessmentQuestSuggester, private val initialQuestSchedule: CreateInitialQuestScheduleUseCase, )</ID>
+    <ID>LongParameterList:OnboardingViewModel.kt$OnboardingViewModel$( private val onboardingRepository: OnboardingRepository, private val playerRepository: PlayerRepository, private val classRepository: ClassRepository, private val awakeningRepository: ClassAwakeningRepository, private val questTemplateRepository: QuestTemplateRepository, private val ageClassifier: AgeSafetyClassifier, private val affinityAssessor: ClassAffinityAssessor, private val planGenerator: InitialQuestPlanGenerator, private val assessmentSuggester: AssessmentQuestSuggester, private val initialQuestSchedule: CreateInitialQuestScheduleUseCase, )</ID>
     <ID>LongParameterList:OrnateSigil.kt$( state: OrnateSigilState, anim: OrnateSigilAnimation, geo: OrnateSigilGeometry, center: Offset, minimal: Boolean, frameMotion: Boolean, rotationProfile: SigilRotationProfile, opacityProfile: SigilOpacityProfile, stationaryOverlay: Boolean, classGeometry: Boolean, internalGlow: Boolean, warmAccents: Boolean, )</ID>
     <ID>LongParameterList:OrnateSigil.kt$( state: OrnateSigilState, animation: OrnateSigilAnimation, semanticDescription: String, modifier: Modifier = Modifier, simplified: Boolean = false, minimal: Boolean = false, frameMotion: Boolean = true, rotationProfile: SigilRotationProfile = SigilRotationProfile.LEGACY, opacityProfile: SigilOpacityProfile = SigilOpacityProfile.LEGACY, stationaryOverlay: Boolean = false, classGeometry: Boolean = false, internalGlow: Boolean = false, warmAccents: Boolean = false, )</ID>
     <ID>LongParameterList:OrnateSigilGeometry.kt$OrnateSigilGeometry$( val radius: Float, val innerPaths: List&lt;Path&gt;, val connectors: List&lt;Pair&lt;Offset, Offset&gt;&gt;, val arcs: List&lt;ArcSpec&gt;, val motif: Path, val motifTicks: Int, val medallionCenters: List&lt;Offset&gt;, val medallionRadius: Float, val proficiencyIndex: Int, /** The static per-class core anchor (CP2). Null for the legacy/undifferentiated geometry. */ val coreAnchor: Path? = null, /** CP-B: the addressable outer-instrumentation layer set (static rings + isolated medallions + live XP rings). */ val instrumentation: SigilInstrumentation = SigilInstrumentation(emptyList(), emptyList()), /** CP-C: the per-class rotating middle group (support ring + central structure). Null for legacy. */ val middleGroup: SigilMiddleGroup? = null, /** CP-C: the data-driven rank-detail overlay, composed on top of the middle group (procedural). */ val rankOverlay: List&lt;Path&gt; = emptyList(), )</ID>
@@ -434,6 +434,11 @@
     <ID>MagicNumber:AttributeProgressCalculator.kt$AttributeConfig$0.8</ID>
     <ID>MagicNumber:AttributeProgressCalculator.kt$AttributeConfig$1.3</ID>
     <ID>MagicNumber:AttributeProgressCalculator.kt$AttributeConfig$1.6</ID>
+    <ID>MagicNumber:AttributeAccent.kt$0xFF3FD9C7</ID>
+    <ID>MagicNumber:AttributeAccent.kt$0xFF62B6E8</ID>
+    <ID>MagicNumber:AttributeAccent.kt$0xFF7EC46B</ID>
+    <ID>MagicNumber:AttributeAccent.kt$0xFF9B8CFF</ID>
+    <ID>MagicNumber:AttributeAccent.kt$0xFFE8735A</ID>
     <ID>MagicNumber:AttributeWave.kt$AttributeWaveCatalog$3</ID>
     <ID>MagicNumber:AttributeWave.kt$AttributeWaveCatalog$420</ID>
     <ID>MagicNumber:AttributeWave.kt$AttributeWaveCatalog$460</ID>
@@ -863,12 +868,7 @@
     <ID>MagicNumber:StatusPrototypeControls.kt$3</ID>
     <ID>MagicNumber:StatusPrototypeControls.kt$4</ID>
     <ID>MagicNumber:StatusPrototypeMotion.kt$StatusPrototypeMotion$0.7f</ID>
-    <ID>MagicNumber:StatusPrototypePanelContent.kt$0xFF3FD9C7</ID>
-    <ID>MagicNumber:StatusPrototypePanelContent.kt$0xFF62B6E8</ID>
-    <ID>MagicNumber:StatusPrototypePanelContent.kt$0xFF7EC46B</ID>
     <ID>MagicNumber:StatusPrototypePanelContent.kt$0xFF8AA0B8</ID>
-    <ID>MagicNumber:StatusPrototypePanelContent.kt$0xFF9B8CFF</ID>
-    <ID>MagicNumber:StatusPrototypePanelContent.kt$0xFFE8735A</ID>
     <ID>MagicNumber:StatusPrototypePreviews.kt$0.98f</ID>
     <ID>MagicNumber:StatusPrototypePreviews.kt$5</ID>
     <ID>MagicNumber:StatusScreen.kt$0.001f</ID>
@@ -1064,7 +1064,6 @@
     <ID>MaxLineLength:BuildIdentityScreen.kt$Row</ID>
     <ID>MaxLineLength:BuildIdentityScreen.kt$Text("What your recent training resembles", color = INK, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)</ID>
     <ID>MaxLineLength:BuildIdentityScreen.kt$private fun titleCase(characteristic: BuildCharacteristic): String</ID>
-    <ID>MaxLineLength:BuildIdentityScreen.kt$state.affinities.forEach { ClassAffinityRow(it, isDominant = it.buildClass == state.dominant?.buildClass) }</ID>
     <ID>MaxLineLength:BuildIdentityViewModel.kt$BuildIdentityViewModel$currentClassName = currentClass?.buildClass?.displayName ?: selection.primaryClassId?.let(::displayNameFor)</ID>
     <ID>MaxLineLength:BuildIdentityViewModel.kt$BuildIdentityViewModel$val currentClass = selection.primaryClassId?.let { id -&gt; ranked.firstOrNull { it.buildClass.id == id } }</ID>
     <ID>MaxLineLength:BuildProfileRepositoryImpl.kt$BuildProfileRepositoryImpl$CharacteristicDto(it.characteristic.name, it.score, it.state.name, it.trend.name, it.confidence)</ID>
@@ -1237,9 +1236,6 @@
     <ID>MaxLineLength:MpEvidenceResolverTest.kt$MpEvidenceResolverTest$listOf(ev(TrainingDurationSource.ASCEND_WORKOUT, 30), ev(TrainingDurationSource.ASCEND_CARDIO, 20, startMin = 200))</ID>
     <ID>MaxLineLength:MulticlassRewardCalculator.kt$MulticlassRewardCalculator$val primary = contribution(primaryDef, ClassSlot.PRIMARY, allocation = 1.0, activityTags, basePlayerXp, baseMagnitude)</ID>
     <ID>MaxLineLength:OnboardingClassCardRenderTest.kt$OnboardingClassCardRenderTest$favoredTags = setOf(com.ascend.core.model.ActivityTags.AQUATIC, com.ascend.core.model.ActivityTags.STEADY_STATE_CARDIO)</ID>
-    <ID>MaxLineLength:OnboardingClassSelection.kt$Icon(Icons.Filled.Check, contentDescription = null, tint = OnboardingPalette.accent, modifier = Modifier.size(18.dp))</ID>
-    <ID>MaxLineLength:OnboardingClassSelection.kt$Text("In development — previewed here, not yet selectable.", color = OnboardingPalette.textMuted, fontSize = 13.sp)</ID>
-    <ID>MaxLineLength:OnboardingClassSelection.kt$Text("Paths Yet to Awaken", color = OnboardingPalette.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)</ID>
     <ID>MaxLineLength:OnboardingClassSelection.kt$Text("Why this was recommended", color = OnboardingPalette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)</ID>
     <ID>MaxLineLength:OnboardingClassSelection.kt$TextButton(onClick = onDismiss) { Text("Close", color = OnboardingPalette.accent, fontWeight = FontWeight.SemiBold) }</ID>
     <ID>MaxLineLength:OnboardingComponents.kt$Box</ID>
@@ -1331,9 +1327,6 @@
     <ID>MaxLineLength:PlayerDao.kt$PlayerDao$@Query("UPDATE user_profile SET onboardingCompleted = 1, onboardingVersion = :version, updatedAt = :updatedAt WHERE id = :userId")</ID>
     <ID>MaxLineLength:PlayerRepositoryImpl.kt$PlayerRepositoryImpl$override fun observeStats(userId: String): Flow&lt;PlayerStats?&gt;</ID>
     <ID>MaxLineLength:PlayerRepositoryImpl.kt$PlayerRepositoryImpl$override suspend fun weightUnit(userId: String): WeightUnit</ID>
-    <ID>MaxLineLength:PreviewClassCatalog.kt$PreviewClassCatalog$favoredTags = setOf(ActivityTags.HEAVY_STRENGTH, ActivityTags.MUSCULAR_ENDURANCE, ActivityTags.RECOVERY, ActivityTags.BALANCE)</ID>
-    <ID>MaxLineLength:PreviewClassCatalog.kt$PreviewClassCatalog$favoredTags = setOf(ActivityTags.STEADY_STATE_CARDIO, ActivityTags.MUSCULAR_ENDURANCE, ActivityTags.BALANCE)</ID>
-    <ID>MaxLineLength:PreviewClassCatalog.kt$PreviewClassCatalog$primaryStyles = listOf("Sprint intervals", "Boxing", "Agility drills", "Footwork", "Reaction work", "Explosive calisthenics")</ID>
     <ID>MaxLineLength:ProductionStatusDataTest.kt$ProductionStatusDataTest$assertTrue("real attribute growth is reflected", source.observeStats().first().asMap.getValue(AttributeType.STRENGTH) &gt;= 12L)</ID>
     <ID>MaxLineLength:ProductionStatusDataTest.kt$ProductionStatusDataTest$db.playerDao().upsertProfile(UserProfileEntity(id = userId, displayName = "Kaiden", createdAt = 0, updatedAt = 0))</ID>
     <ID>MaxLineLength:ProductionStatusDataTest.kt$ProductionStatusDataTest$db.playerDao().upsertProgress(com.ascend.core.database.entity.PlayerProgressEntity(userId = userId, updatedAt = 0))</ID>
@@ -1540,7 +1533,7 @@
     <ID>ReturnCount:ExerciseVariationProgressionEngine.kt$ExerciseVariationProgressionEngine$fun regressionCandidate( graph: ExerciseVariationGraph, currentVariationId: String, input: VariationReadinessInput, minFailures: Int = 2, ): ProgressionCandidate?</ID>
     <ID>ReturnCount:MpEvidenceResolver.kt$MpEvidenceResolver$private fun overlapDuplicate( a: TrainingDurationEvidence, b: TrainingDurationEvidence, ): Boolean</ID>
     <ID>ReturnCount:MpEvidenceResolver.kt$MpEvidenceResolver$private fun sameSession( a: TrainingDurationEvidence, b: TrainingDurationEvidence, ): Boolean</ID>
-    <ID>ReturnCount:OnboardingViewModelTest.kt$OnboardingViewModelTest$private fun OnboardingViewModel.walkTo(target: OnboardingStep)</ID>
+    <ID>ReturnCount:OnboardingViewModelTest.kt$OnboardingViewModelTest$private fun OnboardingViewModel.walkTo( target: OnboardingStep, primaryGoal: PrimaryGoal = PrimaryGoal.STRENGTH, preferences: Set&lt;ActivityPreference&gt; = setOf(ActivityPreference.WEIGHTLIFTING), )</ID>
     <ID>ReturnCount:ProgressionRecommendationRepositoryImpl.kt$ProgressionRecommendationRepositoryImpl$override suspend fun accept(id: String): Boolean</ID>
     <ID>ReturnCount:ProgressionRecommendationRepositoryImpl.kt$ProgressionRecommendationRepositoryImpl$override suspend fun reject(id: String): Boolean</ID>
     <ID>ReturnCount:QuestIntervalDistributionCalculator.kt$QuestIntervalDistributionCalculator$private fun weighted( total: Int, count: Int, frontLoaded: Boolean, ): List&lt;Int&gt;</ID>
@@ -1603,7 +1596,7 @@
     <ID>TooManyFunctions:OnboardingRepositoryImpl.kt$OnboardingRepositoryImpl : OnboardingRepository</ID>
     <ID>TooManyFunctions:OnboardingSteps.kt$com.ascend.feature.onboarding.OnboardingSteps.kt</ID>
     <ID>TooManyFunctions:OnboardingViewModel.kt$OnboardingViewModel : ViewModel</ID>
-    <ID>TooManyFunctions:OrnateSigilGeometry.kt$com.ascend.feature.dashboard.prototype.OrnateSigilGeometry.kt</ID>
+    <ID>TooManyFunctions:OrnateSigilGeometry.kt$com.ascend.core.designsystem.sigil.OrnateSigilGeometry.kt</ID>
     <ID>TooManyFunctions:PlayerDao.kt$PlayerDao</ID>
     <ID>TooManyFunctions:ProgressionRecommendationRepository.kt$ProgressionRecommendationRepository</ID>
     <ID>TooManyFunctions:ProgressionRecommendationRepositoryImpl.kt$ProgressionRecommendationRepositoryImpl : ProgressionRecommendationRepository</ID>

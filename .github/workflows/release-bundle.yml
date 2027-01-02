@@ -1,0 +1,107 @@
+name: Release bundle
+
+# Builds a Play upload AAB. Manual only (and version tags). Does not run on pull requests
+# or ordinary branch pushes, so existing CI stays unchanged.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: release-bundle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bundle-release:
+    name: bundleRelease
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Prepare upload-key signing
+        id: signing
+        env:
+          ASCEND_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ASCEND_UPLOAD_KEYSTORE_BASE64 }}
+          ASCEND_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ASCEND_UPLOAD_KEYSTORE_PASSWORD }}
+          ASCEND_UPLOAD_KEY_ALIAS: ${{ secrets.ASCEND_UPLOAD_KEY_ALIAS }}
+          ASCEND_UPLOAD_KEY_PASSWORD: ${{ secrets.ASCEND_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in \
+            ASCEND_UPLOAD_KEYSTORE_BASE64 \
+            ASCEND_UPLOAD_KEYSTORE_PASSWORD \
+            ASCEND_UPLOAD_KEY_ALIAS \
+            ASCEND_UPLOAD_KEY_PASSWORD
+          do
+            if [ -z "${!name:-}" ]; then
+              missing+=("$name")
+            fi
+          done
+
+          if [ "${#missing[@]}" -ne 0 ]; then
+            echo "signing=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "::notice::Release signing skipped because upload-key secrets are absent: ${missing[*]}."
+              echo "Unsigned bundleRelease will still run so this workflow can pass before Matt adds secrets."
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          keystore="$RUNNER_TEMP/ascend-upload.jks"
+          printf '%s' "$ASCEND_UPLOAD_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > "$keystore"
+          if [ ! -s "$keystore" ]; then
+            echo "::error::ASCEND_UPLOAD_KEYSTORE_BASE64 decoded to an empty file."
+            exit 1
+          fi
+
+          echo "signing=true" >> "$GITHUB_OUTPUT"
+          echo "ASCEND_UPLOAD_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+          echo "Upload-key secrets are present; bundleRelease will be signed." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Build release bundle
+        env:
+          ASCEND_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ASCEND_UPLOAD_KEYSTORE_PASSWORD }}
+          ASCEND_UPLOAD_KEY_ALIAS: ${{ secrets.ASCEND_UPLOAD_KEY_ALIAS }}
+          ASCEND_UPLOAD_KEY_PASSWORD: ${{ secrets.ASCEND_UPLOAD_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon :app:bundleRelease
+
+      - name: Confirm signing state
+        env:
+          SIGNED: ${{ steps.signing.outputs.signing }}
+        run: |
+          set -euo pipefail
+          aab=app/build/outputs/bundle/release/app-release.aab
+          test -f "$aab"
+          if [ "$SIGNED" = "true" ]; then
+            echo "Signed release bundle produced." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Unsigned release bundle produced (signing secrets were absent)." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          ls -l "$aab"
+
+      - name: Upload release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ascend-release-aab-${{ github.run_number }}
+          path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove decoded keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ascend-upload.jks"

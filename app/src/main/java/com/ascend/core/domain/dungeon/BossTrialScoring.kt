@@ -36,7 +36,12 @@ internal object BossTrialScoring {
                 resumedAt != null &&
                 session.performedAt > pausedAt &&
                 session.performedAt <= resumedAt
-        return inWindow && !duringPause && !inPauseGap
+        val inStoredPause =
+            trial.pausedIntervals.any { interval ->
+                val end = interval.endedAt ?: Long.MAX_VALUE
+                session.performedAt > interval.startedAt && session.performedAt <= end
+            }
+        return inWindow && !duringPause && !inPauseGap && !inStoredPause
     }
 
     fun qualifies(
@@ -44,12 +49,9 @@ internal object BossTrialScoring {
         session: Workout,
         totals: (Workout) -> Map<Triple<String, String, String>, Double>,
     ): Boolean {
-        val goal = trial.goal ?: return true
-        val unitTotal =
-            totals(session).entries
-                .filter { (key, _) -> sameUnit(key.third, goal.unit) }
-                .sumOf { it.value }
-        return unitTotal >= goal.target
+        // A normal completed workout is always enough. Goals never gate victory.
+        totals(session)
+        return session.sets.isNotEmpty() || trial.started < 0L
     }
 
     fun resolveKind(
@@ -92,14 +94,4 @@ internal object BossTrialScoring {
                     BossChallengeKind.WORKOUT -> false
                 }
             }
-
-    private fun sameUnit(
-        actual: String,
-        expected: String,
-    ): Boolean =
-        if (expected.startsWith("distance")) {
-            actual.startsWith("distance")
-        } else {
-            actual == expected
-        }
 }

@@ -22,12 +22,16 @@ data class BossTrial(
     val suspendedAt: Long? = null,
     val resumedAt: Long? = null,
     val creditedWorkoutIds: Set<String> = emptySet(),
+    val pausedIntervals: List<PauseInterval> = emptyList(),
+    val bossIndex: Int = 0,
 )
 
 data class BossProgress(
     val days: Int,
     val breakthrough: Boolean,
     val damage: Int,
+    val combatPercent: Int = 0,
+    val recap: WeaknessRecap? = null,
 )
 
 object AdaptiveBoss {
@@ -49,14 +53,14 @@ object AdaptiveBoss {
         sets.groupingBy {
             val unit =
                 when {
-                    (it.distance ?: 0.0) > 0 -> "distance " + it.unit
+                    (it.distance ?: 0.0) > 0 -> "distance m"
                     (it.durationSeconds ?: 0) > 0 -> "seconds"
                     else -> "reps"
                 }
             Triple(it.exerciseId, it.exerciseName, unit)
         }.fold(0.0) { sum, set ->
             sum + (
-                set.distance?.takeIf { it > 0 }
+                set.distance?.takeIf { it > 0 }?.let { DistanceNormalizer.toMeters(it, set.unit) ?: it }
                     ?: set.durationSeconds?.takeIf { it > 0 }?.toDouble()
                     ?: set.reps?.toDouble() ?: 0.0
             )
@@ -98,10 +102,25 @@ object AdaptiveBoss {
         trial: BossTrial,
         history: List<Workout>,
         now: Long,
+        classId: String? = null,
+        rewards: BossRewardState = BossRewardState(),
     ): BossProgress {
         val credited = creditedSessions(trial, history, now)
         val hit = credited.isNotEmpty() || trial.creditedWorkoutIds.isNotEmpty()
-        return BossProgress(if (hit) 1 else 0, hit, if (hit) HP else 0)
+        if (!hit) return BossProgress(0, false, 0)
+        val session = credited.maxByOrNull { it.performedAt }
+        val recap =
+            session?.let {
+                WeaknessResolutionEngine.evaluate(
+                    trial.bossIndex,
+                    it,
+                    history,
+                    now,
+                    WeaknessEvalContext(classId, trial, rewards),
+                )
+            }
+        val combat = recap?.combatPercent ?: AdaptiveWeaknessBalance.STANDARD_PERCENT
+        return BossProgress(1, true, HP, combat, recap)
     }
 
     fun creditedSessions(

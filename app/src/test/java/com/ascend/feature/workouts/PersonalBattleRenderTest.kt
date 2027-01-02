@@ -18,6 +18,7 @@ import com.ascend.core.designsystem.realm.RealmCatalog
 import com.ascend.core.designsystem.theme.AscendTheme
 import com.ascend.core.domain.dungeon.AdaptiveBoss
 import com.ascend.core.domain.dungeon.BossBandAssignment
+import com.ascend.core.domain.dungeon.BossWeaknessCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -62,7 +63,9 @@ class PersonalBattleRenderTest {
         compose.onNodeWithContentDescription(BOSS_BATTLE_HEADER).assertIsDisplayed()
         compose.onNodeWithText("1000/1000 HP").assertIsDisplayed()
         compose.onNodeWithText("Complete 1 normal workout").assertIsDisplayed()
-        compose.onNodeWithText("Workouts").assertIsDisplayed()
+        val weaknesses =
+            BossWeaknessCatalog.panelText(BossBandAssignment.sequence(player).first().bossIndex)
+        compose.onNodeWithText(weaknesses).assertIsDisplayed()
         compose.onNodeWithContentDescription(BOSS_STARTER_TITLE).assertIsDisplayed()
         compose.onNodeWithText(BOSS_STARTER_GOAL).assertIsDisplayed()
         compose.onNodeWithText("Start starter trial").assertIsDisplayed()

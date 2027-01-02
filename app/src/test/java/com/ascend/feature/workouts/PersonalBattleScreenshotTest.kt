@@ -28,7 +28,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], manifest = Config.NONE, qualifiers = "w390dp-h1500dp-xhdpi")
+@Config(sdk = [34], manifest = Config.NONE, qualifiers = "w390dp-h1800dp-xhdpi")
 class PersonalBattleScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
@@ -137,6 +137,175 @@ class PersonalBattleScreenshotTest {
     }
 
     @Test
+    fun hitFeedbackRecap() {
+        captureCriticalHit(HitShot("shot-hit", listOf(3.0), "realm_boss_hit.png", listOf(2_000L)))
+    }
+
+    @Test
+    fun criticalHitMetGoalRecap() {
+        captureCriticalHit(HitShot("shot-crit-met", listOf(5.0, 5.0, 5.0, 5.0), "realm_boss_critical_hit_met.png"))
+    }
+
+    @Test
+    fun heavyCriticalRecap() {
+        captureCriticalHit(HitShot("shot-heavy", listOf(5.0, 5.0, 8.0, 5.6), "realm_boss_heavy_critical.png"))
+    }
+
+    @Test
+    fun personalRecordCriticalHitRecap() {
+        captureCriticalHit(HitShot("shot-crit-pr", listOf(5.0, 5.0, 5.0, 6.0), "realm_boss_critical_hit_pr.png"))
+    }
+
+    @Test
+    fun executionOverkillRecap() {
+        captureCriticalHit(HitShot("shot-execution", listOf(5.0, 5.0, 5.0, 6.0), "realm_boss_execution_overkill.png"))
+    }
+
+    @Test
+    fun weaknessEffectGuardBreak() {
+        captureCriticalHit(
+            HitShot(
+                "shot-weakness",
+                listOf(5.0, 5.0, 5.0, 5.0),
+                "realm_boss_weakness_guard_break.png",
+                lowPerformance = false,
+            ),
+        )
+    }
+
+    @Test
+    fun hitFeedbackReducedMotion() {
+        captureCriticalHit(
+            HitShot("shot-hit-rm", listOf(3.0), "realm_boss_hit_reduced_motion.png", listOf(2_000L), true),
+        )
+    }
+
+    @Test
+    fun criticalHitReducedMotion() {
+        captureCriticalHit(
+            HitShot(
+                "shot-crit-rm",
+                listOf(5.0, 5.0, 5.0, 5.0),
+                "realm_boss_critical_hit_reduced_motion.png",
+                reducedMotion = true,
+            ),
+        )
+    }
+
+    @Test
+    fun heavyCriticalReducedMotion() {
+        captureCriticalHit(
+            HitShot(
+                "shot-heavy-rm",
+                listOf(5.0, 5.0, 8.0, 5.6),
+                "realm_boss_heavy_critical_reduced_motion.png",
+                reducedMotion = true,
+            ),
+        )
+    }
+
+    @Test
+    fun breakthroughReducedMotion() {
+        captureCriticalHit(
+            HitShot(
+                "shot-pr-rm",
+                listOf(5.0, 5.0, 5.0, 6.0),
+                "realm_boss_breakthrough_reduced_motion.png",
+                reducedMotion = true,
+            ),
+        )
+    }
+
+    @Test
+    fun executionReducedMotion() {
+        captureCriticalHit(
+            HitShot(
+                "shot-exec-rm",
+                listOf(5.0, 5.0, 5.0, 6.0),
+                "realm_boss_execution_reduced_motion.png",
+                reducedMotion = true,
+            ),
+        )
+    }
+
+    @Test
+    fun weaknessEffectReducedMotion() {
+        captureCriticalHit(
+            HitShot(
+                "shot-weak-rm",
+                listOf(5.0, 5.0, 5.0, 5.0),
+                "realm_boss_weakness_reduced_motion.png",
+                reducedMotion = true,
+            ),
+        )
+    }
+
+    private fun captureCriticalHit(shot: HitShot) {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences(BossTrialStore.prefsName(shot.player), Context.MODE_PRIVATE)
+        prefs.edit().clear().apply()
+        val store = BossTrialStore(prefs, shot.player)
+        store.save(AdaptiveBoss.starter(1_000L, "UTC"))
+        forceOpeningBoss(prefs, store, 0)
+        val history =
+            shot.times.mapIndexed { index, time ->
+                runWorkout("${shot.player}-$time", shot.player, time, shot.distances[index])
+            }
+        capture(shot.file, CaptureOptions(reducedMotion = shot.reducedMotion)) {
+            WorkoutTabContent(
+                state = WorkoutsUiState(isLoading = false, workouts = history, player = shot.player, level = 1),
+                onResumeWorkout = {},
+                onLogWorkout = {},
+                onOpenTrainingGrounds = {},
+                realm = RealmCatalog.realmForLevel(1),
+                lowPerformance = shot.lowPerformance,
+            )
+        }
+    }
+
+    private data class HitShot(
+        val player: String,
+        val distances: List<Double>,
+        val file: String,
+        val times: List<Long> = listOf(100L, 200L, 300L, 2_000L),
+        val reducedMotion: Boolean = false,
+        val lowPerformance: Boolean = true,
+    )
+
+    private fun runWorkout(
+        id: String,
+        player: String,
+        time: Long,
+        km: Double,
+    ) = com.ascend.core.model.Workout(
+        id,
+        player,
+        "Run",
+        null,
+        com.ascend.core.model.Difficulty.EASY,
+        com.ascend.core.model.WorkoutStatus.COMPLETED,
+        time,
+        null,
+        listOf(
+            com.ascend.core.model.WorkoutSet(
+                id,
+                id,
+                "run",
+                "Run",
+                null,
+                0,
+                null,
+                null,
+                null,
+                km,
+                km,
+                "km",
+                time,
+            ),
+        ),
+    )
+
+    @Test
     fun clearedBossesReturnToNormalWorkouts() {
         val player = "shot-cleared"
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -188,6 +357,17 @@ class PersonalBattleScreenshotTest {
         }
         compose.mainClock.advanceTimeBy(1200)
         compose.onRoot().captureRoboImage("src/test/screenshots/$file")
+    }
+
+    private fun forceOpeningBoss(
+        prefs: android.content.SharedPreferences,
+        store: BossTrialStore,
+        bossIndex: Int,
+    ) {
+        val rest = store.sequence().drop(1).joinToString(";") { "${it.bossIndex}:${it.variant.name}" }
+        val opening = "$bossIndex:WORKOUT"
+        val sequence = if (rest.isBlank()) opening else "$opening;$rest"
+        prefs.edit().putString("sequence", sequence).apply()
     }
 
     private fun clearBossPrefs(player: String) {

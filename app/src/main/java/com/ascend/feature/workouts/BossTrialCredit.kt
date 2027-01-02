@@ -1,7 +1,9 @@
 package com.ascend.feature.workouts
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.ascend.core.domain.dungeon.AdaptiveBoss
+import com.ascend.core.domain.dungeon.BossTrial
 import com.ascend.core.model.Workout
 
 /**
@@ -15,14 +17,38 @@ internal object BossTrialCredit {
         history: List<Workout>,
         now: Long = System.currentTimeMillis(),
     ) {
-        if (playerId.isNotEmpty()) {
-            val prefs = context.getSharedPreferences(BossTrialStore.prefsName(playerId), Context.MODE_PRIVATE)
-            val store = BossTrialStore(prefs, playerId)
-            val trial = store.readTrial()
-            if (trial != null && !trial.suspended) {
-                val credited = AdaptiveBoss.creditedSessions(trial, history, now).map { it.id }
-                store.recordCredits(credited)
-            }
+        val ready = playerId.isNotEmpty()
+        if (ready) {
+            creditActiveTrial(context, playerId, history, now)
         }
+    }
+
+    private fun creditActiveTrial(
+        context: Context,
+        playerId: String,
+        history: List<Workout>,
+        now: Long,
+    ) {
+        val prefs = context.getSharedPreferences(BossTrialStore.prefsName(playerId), Context.MODE_PRIVATE)
+        val store = BossTrialStore(prefs, playerId)
+        val trial = store.readTrial()
+        if (trial != null && !trial.suspended) {
+            creditAndAward(store, prefs, trial, history, now)
+        }
+    }
+
+    private fun creditAndAward(
+        store: BossTrialStore,
+        prefs: SharedPreferences,
+        trial: BossTrial,
+        history: List<Workout>,
+        now: Long,
+    ) {
+        val credited = AdaptiveBoss.creditedSessions(trial, history, now)
+        store.recordCredits(credited.map { it.id })
+        val session = credited.maxByOrNull { it.performedAt } ?: return
+        val rewards = BossRewardStore(prefs)
+        val recap = AdaptiveBoss.score(trial, history, now, rewards = rewards.state()).recap ?: return
+        rewards.awardFromRecap(recap, session.id, trial.bossIndex, now)
     }
 }

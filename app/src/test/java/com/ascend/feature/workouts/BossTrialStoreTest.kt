@@ -92,4 +92,69 @@ class BossTrialStoreTest {
         store.recordCredits(listOf("w1", "w1"))
         assertEquals(setOf("w1"), store.readTrial()!!.creditedWorkoutIds)
     }
+
+    @Test
+    fun recordMarkIsGrantedOncePerBossAndSurvivesVictoryAndAbandon() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val player = "store-record-mark"
+        val prefs = context.getSharedPreferences(BossTrialStore.prefsName(player), Context.MODE_PRIVATE)
+        prefs.edit().clear().apply()
+        val store = BossTrialStore(prefs, player)
+        store.save(AdaptiveBoss.starter(1_000L, "UTC"))
+        val rewards = BossRewardStore(prefs)
+        val recap =
+            AdaptiveBoss.score(
+                store.readTrial()!!.copy(bossIndex = 0),
+                listOf(
+                    runSession(100L, 5.0),
+                    runSession(200L, 5.0),
+                    runSession(300L, 5.0),
+                    runSession(2_000L, 6.0),
+                ),
+                2_000L,
+            ).recap!!
+        rewards.awardFromRecap(recap, "pr-1", 0, 2_000L)
+        rewards.awardFromRecap(recap, "pr-1", 0, 2_000L)
+        rewards.awardFromRecap(recap.copy(verifiedPr = true), "pr-2", 0, 3_000L)
+        assertEquals(setOf(0), rewards.recordMarks())
+        assertEquals(2, rewards.state().lifetimePrCount)
+
+        store.recordVictory()
+        assertEquals(setOf(0), BossRewardStore(prefs).recordMarks())
+        store.save(AdaptiveBoss.starter(4_000L, "UTC"))
+        store.abandon()
+        assertEquals(setOf(0), BossRewardStore(prefs).recordMarks())
+        assertEquals(2, BossRewardStore(prefs).state().lifetimePrCount)
+    }
+
+    private fun runSession(
+        time: Long,
+        km: Double,
+    ) = com.ascend.core.model.Workout(
+        "run-$time",
+        "me",
+        "Run",
+        null,
+        com.ascend.core.model.Difficulty.EASY,
+        com.ascend.core.model.WorkoutStatus.COMPLETED,
+        time,
+        null,
+        listOf(
+            com.ascend.core.model.WorkoutSet(
+                "run-$time",
+                "run-$time",
+                "run",
+                "Run",
+                null,
+                0,
+                null,
+                null,
+                null,
+                km,
+                km,
+                "km",
+                time,
+            ),
+        ),
+    )
 }

@@ -3,6 +3,7 @@ package com.ascend.feature.workouts
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ascend.core.domain.repository.ClassRepository
 import com.ascend.core.domain.repository.PlayerRepository
 import com.ascend.core.domain.repository.WorkoutRepository
 import com.ascend.core.domain.usecase.SeedExerciseCatalogUseCase
@@ -26,6 +27,7 @@ data class WorkoutsUiState(
     val workouts: List<Workout> = emptyList(),
     val player: String = "",
     val level: Int = 0,
+    val classId: String? = null,
 )
 
 @HiltViewModel
@@ -36,6 +38,7 @@ class WorkoutsViewModel
         private val workoutRepository: WorkoutRepository,
         private val seedExerciseCatalog: SeedExerciseCatalogUseCase,
         private val seedExerciseVariations: SeedExerciseVariationsUseCase,
+        private val classRepository: ClassRepository,
         @param:ApplicationContext private val context: Context,
     ) : ViewModel() {
         private val userId = MutableStateFlow<String?>(null)
@@ -46,9 +49,13 @@ class WorkoutsViewModel
                 .filterNotNull()
                 .flatMapLatest { uid ->
                     val history = workoutRepository.observeWorkoutsForUser(uid)
-                    combine(history, playerRepository.observeProgress(uid)) { workouts, progress ->
+                    combine(
+                        history,
+                        playerRepository.observeProgress(uid),
+                        classRepository.observeSelection(uid),
+                    ) { workouts, progress, selection ->
                         BossTrialCredit.apply(context, uid, workouts)
-                        WorkoutsUiState(false, workouts, uid, progress?.level ?: 1)
+                        WorkoutsUiState(false, workouts, uid, progress?.level ?: 1, selection.primaryClassId)
                     }
                 }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WorkoutsUiState())

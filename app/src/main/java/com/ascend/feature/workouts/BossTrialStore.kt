@@ -7,6 +7,7 @@ import com.ascend.core.domain.dungeon.BossBandAssignment
 import com.ascend.core.domain.dungeon.BossChallengeKind
 import com.ascend.core.domain.dungeon.BossGoal
 import com.ascend.core.domain.dungeon.BossTrial
+import com.ascend.core.domain.dungeon.PauseInterval
 
 /** Local-only persistence for the active personal boss trial. Workouts and XP live elsewhere. */
 internal class BossTrialStore(
@@ -86,6 +87,8 @@ internal class BossTrialStore(
             suspendedAt = prefs.getLong(KEY_SUSPENDED_AT, 0L).takeIf { prefs.contains(KEY_SUSPENDED_AT) },
             resumedAt = prefs.getLong(KEY_RESUMED_AT, 0L).takeIf { prefs.contains(KEY_RESUMED_AT) },
             creditedWorkoutIds = prefs.getStringSet(KEY_CREDITED, emptySet()).orEmpty().toSet(),
+            pausedIntervals = decodePauses(prefs.getString(KEY_PAUSES, "").orEmpty()),
+            bossIndex = currentBossIndex(),
         )
     }
 
@@ -105,6 +108,7 @@ internal class BossTrialStore(
                 .putString(KEY_TARGET, trial.goal?.target?.toString())
                 .putBoolean(KEY_SUSPENDED, trial.suspended)
                 .putStringSet(KEY_CREDITED, trial.creditedWorkoutIds)
+                .putString(KEY_PAUSES, encodePauses(trial.pausedIntervals))
         if (trial.suspendedAt != null) {
             editor.putLong(KEY_SUSPENDED_AT, trial.suspendedAt)
         } else {
@@ -125,9 +129,19 @@ internal class BossTrialStore(
         val trial = readTrial() ?: return
         if (trial.suspended == paused) return
         if (paused) {
-            save(trial.copy(suspended = true, suspendedAt = now))
+            save(
+                trial.copy(
+                    suspended = true,
+                    suspendedAt = now,
+                    pausedIntervals = trial.pausedIntervals + PauseInterval(now, null),
+                ),
+            )
         } else {
-            save(trial.copy(suspended = false, resumedAt = now))
+            val closed =
+                trial.pausedIntervals.map { interval ->
+                    if (interval.endedAt == null) interval.copy(endedAt = now) else interval
+                }
+            save(trial.copy(suspended = false, resumedAt = now, pausedIntervals = closed))
         }
     }
 
@@ -141,6 +155,11 @@ internal class BossTrialStore(
         ensureReady()
         val next = prefs.getInt(KEY_SLOT, 0) + 1
         val sequence = prefs.getString(KEY_SEQUENCE, "").orEmpty()
+        val marks = prefs.getStringSet(BossRewardStore.KEY_RECORD_MARKS, emptySet())
+        val markWorkouts = prefs.getString(BossRewardStore.KEY_MARK_WORKOUTS, "")
+        val lifetime = prefs.getInt(BossRewardStore.KEY_LIFETIME_PRS, 0)
+        val bonus = prefs.getString(BossRewardStore.KEY_PR_BONUS, "")
+        val counted = prefs.getStringSet(BossRewardStore.KEY_PR_WORKOUTS, emptySet())
         prefs
             .edit()
             .clear()
@@ -148,6 +167,11 @@ internal class BossTrialStore(
             .putString(KEY_SEQUENCE, sequence)
             .putInt(KEY_SLOT, next)
             .putInt(KEY_INDEX, next)
+            .putStringSet(BossRewardStore.KEY_RECORD_MARKS, marks)
+            .putString(BossRewardStore.KEY_MARK_WORKOUTS, markWorkouts)
+            .putInt(BossRewardStore.KEY_LIFETIME_PRS, lifetime)
+            .putString(BossRewardStore.KEY_PR_BONUS, bonus)
+            .putStringSet(BossRewardStore.KEY_PR_WORKOUTS, counted)
             .apply()
     }
 
@@ -160,6 +184,11 @@ internal class BossTrialStore(
         val currentSlot = prefs.getInt(KEY_SLOT, 0)
         val sequence = prefs.getString(KEY_SEQUENCE, "").orEmpty()
         val bossIndex = currentBossIndex()
+        val marks = prefs.getStringSet(BossRewardStore.KEY_RECORD_MARKS, emptySet())
+        val markWorkouts = prefs.getString(BossRewardStore.KEY_MARK_WORKOUTS, "")
+        val lifetime = prefs.getInt(BossRewardStore.KEY_LIFETIME_PRS, 0)
+        val bonus = prefs.getString(BossRewardStore.KEY_PR_BONUS, "")
+        val counted = prefs.getStringSet(BossRewardStore.KEY_PR_WORKOUTS, emptySet())
         prefs
             .edit()
             .clear()
@@ -167,6 +196,11 @@ internal class BossTrialStore(
             .putString(KEY_SEQUENCE, sequence)
             .putInt(KEY_SLOT, currentSlot)
             .putInt(KEY_INDEX, bossIndex)
+            .putStringSet(BossRewardStore.KEY_RECORD_MARKS, marks)
+            .putString(BossRewardStore.KEY_MARK_WORKOUTS, markWorkouts)
+            .putInt(BossRewardStore.KEY_LIFETIME_PRS, lifetime)
+            .putString(BossRewardStore.KEY_PR_BONUS, bonus)
+            .putStringSet(BossRewardStore.KEY_PR_WORKOUTS, counted)
             .apply()
     }
 
@@ -190,9 +224,23 @@ internal class BossTrialStore(
         private const val KEY_SUSPENDED_AT = "suspendedAt"
         private const val KEY_RESUMED_AT = "resumedAt"
         private const val KEY_CREDITED = "credited"
+        private const val KEY_PAUSES = "pauses"
 
         internal fun encode(sequence: List<BossAssignmentSlot>): String =
             sequence.joinToString(";") { "${it.bossIndex}:${it.variant.name}" }
+
+        internal fun encodePauses(intervals: List<PauseInterval>): String =
+            intervals.joinToString(";") { "${it.startedAt}:${it.endedAt ?: ""}" }
+
+        internal fun decodePauses(raw: String): List<PauseInterval> {
+            if (raw.isBlank()) return emptyList()
+            return raw.split(";").mapNotNull { token ->
+                val parts = token.split(":")
+                val start = parts.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
+                val end = parts.getOrNull(1)?.takeIf { it.isNotBlank() }?.toLongOrNull()
+                PauseInterval(start, end)
+            }
+        }
 
         internal fun decode(raw: String): List<BossAssignmentSlot> {
             if (raw.isBlank()) return emptyList()

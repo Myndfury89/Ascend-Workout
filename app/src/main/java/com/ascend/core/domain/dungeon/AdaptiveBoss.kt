@@ -3,7 +3,6 @@ package com.ascend.core.domain.dungeon
 import com.ascend.core.model.Workout
 import java.time.Instant
 import java.time.ZoneId
-import kotlin.math.roundToInt
 
 data class BossGoal(
     val exercise: String,
@@ -35,8 +34,6 @@ object AdaptiveBoss {
     const val HP = 1000
     const val LEVEL_STEP = 5
     private const val WINDOW_MS = 2419200000L // 28 days
-    private const val MIN_SAMPLES = 3
-    private const val DISTANCE_SCALE = 100.0
     private const val MAX_PARTY = 5
     private const val PARTY_HP_SHARE = 800
 
@@ -48,7 +45,7 @@ object AdaptiveBoss {
             "The Cathedral of Flesh", "The Eclipsed Sun", "The Architect", "The First Stoneborne", "The Unbound",
         )
 
-    private fun Workout.totals(): Map<Triple<String, String, String>, Double> =
+    internal fun Workout.totals(): Map<Triple<String, String, String>, Double> =
         sets.groupingBy {
             val unit =
                 when {
@@ -86,8 +83,13 @@ object AdaptiveBoss {
     ): BossTrial {
         val recent = valid(history).filter { it.performedAt in (now - WINDOW_MS)..now }
         val days = recent.map { it.performedAt.day(zone) }.distinct().size.coerceAtLeast(1)
-        val resolved = resolveKind(kind, recent)
-        val goal = if (resolved == BossChallengeKind.WORKOUT) null else typicalGoal(recent, resolved)
+        val resolved = BossTrialScoring.resolveKind(kind, recent) { workout -> workout.totals() }
+        val goal =
+            if (resolved == BossChallengeKind.WORKOUT) {
+                null
+            } else {
+                BossTrialScoring.typicalGoal(recent, resolved) { workout -> workout.totals() }
+            }
         val actualKind = if (goal == null) BossChallengeKind.WORKOUT else resolved
         return BossTrial(now, days.coerceAtMost(1), goal, zone, actualKind)
     }
@@ -106,89 +108,22 @@ object AdaptiveBoss {
         trial: BossTrial,
         history: List<Workout>,
         now: Long,
-    ): List<Workout> {
-        val eligible = valid(history).filter { session -> countsToward(trial, session, now) }
-        val matching = eligible.filter { qualifies(trial, it) }
-        val already = valid(history).filter { it.id in trial.creditedWorkoutIds }
-        return (matching + already).distinctBy { it.id }
-    }
+    ): List<Workout> = BossTrialScoring.creditedSessions(trial, history, now, ::valid) { workout -> workout.totals() }
 
     fun countsToward(
         trial: BossTrial,
         session: Workout,
         now: Long,
-    ): Boolean {
-        if (session.performedAt <= trial.started || session.performedAt > now) return false
-        val pausedAt = trial.suspendedAt
-        val resumedAt = trial.resumedAt
-        if (trial.suspended && pausedAt != null && session.performedAt > pausedAt) return false
-        if (!trial.suspended && pausedAt != null && resumedAt != null) {
-            if (session.performedAt > pausedAt && session.performedAt <= resumedAt) return false
-        }
-        return true
-    }
+    ): Boolean = BossTrialScoring.countsToward(trial, session, now)
 
     fun qualifies(
         trial: BossTrial,
         session: Workout,
-    ): Boolean {
-        val goal = trial.goal ?: return true
-        val unitTotal =
-            session.totals().entries
-                .filter { (key, _) -> sameUnit(key.third, goal.unit) }
-                .sumOf { it.value }
-        return unitTotal >= goal.target
-    }
+    ): Boolean = BossTrialScoring.qualifies(trial, session) { workout -> workout.totals() }
 
     /** Each member has the same 1,000 point budget. Call with the full roster including inactive members. */
     fun dungeonHp(roster: Map<String, BossProgress>): Int {
         require(roster.size in 2..MAX_PARTY)
         return (PARTY_HP_SHARE * roster.size - roster.values.sumOf { it.damage.coerceIn(0, HP) }).coerceAtLeast(0)
     }
-
-    private fun resolveKind(
-        requested: BossChallengeKind,
-        recent: List<Workout>,
-    ): BossChallengeKind {
-        if (requested == BossChallengeKind.WORKOUT) return BossChallengeKind.WORKOUT
-        return if (samplesFor(recent, requested).isNotEmpty()) requested else BossChallengeKind.WORKOUT
-    }
-
-    private fun typicalGoal(
-        recent: List<Workout>,
-        kind: BossChallengeKind,
-    ): BossGoal? {
-        val samples = samplesFor(recent, kind)
-        val usable = samples.entries.filter { it.value.size >= MIN_SAMPLES }.maxByOrNull { it.value.size } ?: return null
-        val sorted = usable.value.sorted()
-        val median = (sorted[(sorted.size - 1) / 2] + sorted[sorted.size / 2]) / 2
-        val scale = if (usable.key.third.startsWith("distance")) DISTANCE_SCALE else 1.0
-        val target = (median * scale).roundToInt() / scale
-        if (target <= 0.0) return null
-        return BossGoal(usable.key.first, usable.key.second, usable.key.third, median, target)
-    }
-
-    private fun samplesFor(
-        recent: List<Workout>,
-        kind: BossChallengeKind,
-    ): Map<Triple<String, String, String>, List<Double>> =
-        recent.flatMap { it.totals().entries }
-            .groupBy({ it.key }, { it.value })
-            .filterKeys { key ->
-                when (kind) {
-                    BossChallengeKind.REPS -> key.third == "reps"
-                    BossChallengeKind.DISTANCE -> key.third.startsWith("distance")
-                    BossChallengeKind.SECONDS -> key.third == "seconds"
-                    BossChallengeKind.WORKOUT -> false
-                }
-            }
-
-    private fun sameUnit(
-        actual: String,
-        expected: String,
-    ): Boolean =
-        when {
-            expected.startsWith("distance") -> actual.startsWith("distance")
-            else -> actual == expected
-        }
 }

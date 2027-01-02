@@ -132,7 +132,7 @@ class PersonalBattleRenderTest {
         compose.onNodeWithText(BOSS_ABANDON_CONFIRM).performClick()
         compose.onNodeWithText("Start starter trial").assertIsDisplayed()
         assertNull(store.readTrial())
-        assertEquals(0, store.slot())
+        assertEquals(0, prefs.getInt("slot", 0))
     }
 
     @Test

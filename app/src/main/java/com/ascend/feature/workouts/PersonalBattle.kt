@@ -175,11 +175,11 @@ internal fun PersonalBattle(
                     active = null
                 },
                 onPause = {
-                    store.suspendTrial(System.currentTimeMillis())
+                    store.setPaused(true, System.currentTimeMillis())
                     active = store.readTrial()
                 },
                 onResume = {
-                    store.resumeTrial(System.currentTimeMillis())
+                    store.setPaused(false, System.currentTimeMillis())
                     active = store.readTrial()
                 },
                 onAbandon = { confirmingAbandon = true },
@@ -557,7 +557,6 @@ private fun BossTrialActions(
             }
         }
         trial.suspended -> {
-            BossBodyText(BOSS_PAUSED_COPY, style = MaterialTheme.typography.bodyMedium, pulse = pulse)
             Button(onClick = onResume, colors = primary) {
                 BossBodyText(BOSS_RESUME_ACTION, style = MaterialTheme.typography.labelLarge, pulse = pulse)
             }

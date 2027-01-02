@@ -42,13 +42,13 @@ class BossTrialStoreTest {
         val store = BossTrialStore(prefs, player)
         store.save(AdaptiveBoss.starter(1_000L, "UTC"))
 
-        store.suspendTrial(2_000L)
+        store.setPaused(true, 2_000L)
         val paused = store.readTrial()
         assertNotNull(paused)
         assertTrue(paused!!.suspended)
         assertEquals(2_000L, paused.suspendedAt)
 
-        store.resumeTrial(3_000L)
+        store.setPaused(false, 3_000L)
         val resumed = store.readTrial()
         assertNotNull(resumed)
         assertFalse(resumed!!.suspended)
@@ -75,7 +75,7 @@ class BossTrialStoreTest {
         assertNotNull(trial)
         assertEquals(5_000L, trial!!.started)
         assertEquals(3, store.currentBossIndex())
-        assertEquals(3, store.slot())
+        assertEquals(3, prefs.getInt("slot", 0))
         assertEquals(BossBandAssignment.SCHEMA, prefs.getInt("schema", 0))
         assertEquals(AdaptiveBoss.names.size, store.sequence().size)
     }

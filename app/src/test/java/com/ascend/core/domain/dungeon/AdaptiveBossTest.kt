@@ -83,7 +83,23 @@ class AdaptiveBossTest {
                 WorkoutStatus.COMPLETED,
                 day * 5,
                 null,
-                listOf(WorkoutSet("sub", "sub", "squat", "Squats", null, 0, 20, null, null, null, 20.0, "reps", day * 5)),
+                listOf(
+                    WorkoutSet(
+                        "sub",
+                        "sub",
+                        "squat",
+                        "Squats",
+                        null,
+                        0,
+                        20,
+                        null,
+                        null,
+                        null,
+                        20.0,
+                        "reps",
+                        day * 5,
+                    ),
+                ),
             )
         assertTrue(AdaptiveBoss.qualifies(trial, substitute))
         assertEquals(1000, AdaptiveBoss.score(trial, history + substitute, day * 5).damage)

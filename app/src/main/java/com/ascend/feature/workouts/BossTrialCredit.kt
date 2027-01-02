@@ -15,12 +15,14 @@ internal object BossTrialCredit {
         history: List<Workout>,
         now: Long = System.currentTimeMillis(),
     ) {
-        if (playerId.isEmpty()) return
-        val prefs = context.getSharedPreferences(BossTrialStore.prefsName(playerId), Context.MODE_PRIVATE)
-        val store = BossTrialStore(prefs, playerId)
-        val trial = store.readTrial() ?: return
-        if (trial.suspended) return
-        val credited = AdaptiveBoss.creditedSessions(trial, history, now).map { it.id }
-        store.recordCredits(credited)
+        if (playerId.isNotEmpty()) {
+            val prefs = context.getSharedPreferences(BossTrialStore.prefsName(playerId), Context.MODE_PRIVATE)
+            val store = BossTrialStore(prefs, playerId)
+            val trial = store.readTrial()
+            if (trial != null && !trial.suspended) {
+                val credited = AdaptiveBoss.creditedSessions(trial, history, now).map { it.id }
+                store.recordCredits(credited)
+            }
+        }
     }
 }

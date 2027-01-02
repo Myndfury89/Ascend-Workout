@@ -30,26 +30,29 @@ internal class BossTrialStore(
                 .putString(KEY_SEQUENCE, encode(sequence))
                 .putInt(KEY_SLOT, completed.coerceAtMost(sequence.size))
         if (hadLegacy && prefs.contains(KEY_STARTED) && !prefs.contains(KEY_KIND)) {
-            editor.putString(KEY_KIND, legacyKind().name)
+            val unit = prefs.getString(KEY_UNIT, null)
+            val kind =
+                when {
+                    unit?.startsWith("distance") == true -> BossChallengeKind.DISTANCE
+                    unit == "seconds" -> BossChallengeKind.SECONDS
+                    unit == "reps" -> BossChallengeKind.REPS
+                    else -> BossChallengeKind.WORKOUT
+                }
+            editor.putString(KEY_KIND, kind.name)
         }
         editor.apply()
     }
 
-    fun slot(): Int {
-        ensureReady()
-        return prefs.getInt(KEY_SLOT, 0)
-    }
-
-    fun index(): Int = currentBossIndex()
-
     fun currentBossIndex(): Int {
         ensureReady()
-        return currentSlot()?.bossIndex ?: AdaptiveBoss.names.size
+        return decode(prefs.getString(KEY_SEQUENCE, "").orEmpty()).getOrNull(prefs.getInt(KEY_SLOT, 0))?.bossIndex
+            ?: AdaptiveBoss.names.size
     }
 
     fun currentVariant(): BossChallengeKind {
         ensureReady()
-        return currentSlot()?.variant ?: BossChallengeKind.WORKOUT
+        return decode(prefs.getString(KEY_SEQUENCE, "").orEmpty()).getOrNull(prefs.getInt(KEY_SLOT, 0))?.variant
+            ?: BossChallengeKind.WORKOUT
     }
 
     fun sequence(): List<BossAssignmentSlot> {
@@ -72,7 +75,7 @@ internal class BossTrialStore(
             }
         val kind =
             prefs.getString(KEY_KIND, null)?.let { runCatching { BossChallengeKind.valueOf(it) }.getOrNull() }
-                ?: if (goal == null) BossChallengeKind.WORKOUT else legacyKind()
+                ?: BossChallengeKind.WORKOUT
         return BossTrial(
             started = prefs.getLong(KEY_STARTED, 0),
             days = prefs.getInt(KEY_DAYS, 1),
@@ -115,16 +118,17 @@ internal class BossTrialStore(
         editor.apply()
     }
 
-    fun suspendTrial(now: Long) {
+    fun setPaused(
+        paused: Boolean,
+        now: Long,
+    ) {
         val trial = readTrial() ?: return
-        if (trial.suspended) return
-        save(trial.copy(suspended = true, suspendedAt = now))
-    }
-
-    fun resumeTrial(now: Long) {
-        val trial = readTrial() ?: return
-        if (!trial.suspended) return
-        save(trial.copy(suspended = false, resumedAt = now))
+        if (trial.suspended == paused) return
+        if (paused) {
+            save(trial.copy(suspended = true, suspendedAt = now))
+        } else {
+            save(trial.copy(suspended = false, resumedAt = now))
+        }
     }
 
     fun recordCredits(ids: Collection<String>) {
@@ -135,7 +139,7 @@ internal class BossTrialStore(
 
     fun recordVictory() {
         ensureReady()
-        val next = slot() + 1
+        val next = prefs.getInt(KEY_SLOT, 0) + 1
         val sequence = prefs.getString(KEY_SEQUENCE, "").orEmpty()
         prefs
             .edit()
@@ -153,7 +157,7 @@ internal class BossTrialStore(
      */
     fun abandon() {
         ensureReady()
-        val currentSlot = slot()
+        val currentSlot = prefs.getInt(KEY_SLOT, 0)
         val sequence = prefs.getString(KEY_SEQUENCE, "").orEmpty()
         val bossIndex = currentBossIndex()
         prefs
@@ -164,20 +168,6 @@ internal class BossTrialStore(
             .putInt(KEY_SLOT, currentSlot)
             .putInt(KEY_INDEX, bossIndex)
             .apply()
-    }
-
-    private fun currentSlot(): BossAssignmentSlot? = sequenceUnlocked().getOrNull(prefs.getInt(KEY_SLOT, 0))
-
-    private fun sequenceUnlocked(): List<BossAssignmentSlot> = decode(prefs.getString(KEY_SEQUENCE, "").orEmpty())
-
-    private fun legacyKind(): BossChallengeKind {
-        val unit = prefs.getString(KEY_UNIT, null) ?: return BossChallengeKind.WORKOUT
-        return when {
-            unit.startsWith("distance") -> BossChallengeKind.DISTANCE
-            unit == "seconds" -> BossChallengeKind.SECONDS
-            unit == "reps" -> BossChallengeKind.REPS
-            else -> BossChallengeKind.WORKOUT
-        }
     }
 
     companion object {

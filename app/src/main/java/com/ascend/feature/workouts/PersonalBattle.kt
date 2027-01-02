@@ -76,7 +76,9 @@ internal const val BOSS_ABANDON_CONFIRM = "Abandon and restart"
 internal const val BOSS_ABANDON_KEEP = "Keep going"
 
 private val GlassScrim = Color(0xC20A121C)
-private val StatsScrim = Color(0xE00A1018)
+private val PanelDeep = Color(0xF20C1016)
+private val PanelLift = Color(0xF2282E36)
+private val PanelSheen = Color.White.copy(alpha = 0.045f)
 private val WarmEdge = Color(0xFFE08A3C)
 private val HotEdge = Color(0xFFFF5A32)
 private val CardInk = Color.White
@@ -308,7 +310,7 @@ private fun BossInfoPanel(
             modifier
                 .offset(y = drift)
                 .clip(PanelShape)
-                .background(StatsScrim)
+                .drawBehind { drawGrayPanelFill(12.dp.toPx()) }
                 .border(1.dp, WarmEdge.copy(alpha = 0.85f), PanelShape)
                 .drawBehind {
                     drawRoundRect(
@@ -358,7 +360,7 @@ private fun BossStatsPanel(
             Modifier
                 .fillMaxWidth()
                 .clip(StatsShape)
-                .background(StatsScrim)
+                .drawBehind { drawGrayPanelFill(14.dp.toPx()) }
                 .drawBehind {
                     val glow = HotEdge.copy(alpha = 0.22f * pulse)
                     drawRoundRect(
@@ -635,6 +637,29 @@ private fun AbandonTrialDialog(
             TextButton(onClick = onDismiss) { Text(BOSS_ABANDON_KEEP) }
         },
     )
+}
+
+private fun DrawScope.drawGrayPanelFill(corner: Float) {
+    drawRoundRect(
+        brush =
+            Brush.linearGradient(
+                colors = listOf(PanelDeep, PanelLift),
+                start = Offset.Zero,
+                end = Offset(size.width, size.height),
+            ),
+        cornerRadius = CornerRadius(corner, corner),
+    )
+    val step = 18.dp.toPx()
+    var x = -size.height
+    while (x < size.width + size.height) {
+        drawLine(
+            color = PanelSheen,
+            start = Offset(x, size.height),
+            end = Offset(x + size.height, 0f),
+            strokeWidth = 1.2f,
+        )
+        x += step
+    }
 }
 
 private fun DrawScope.drawCornerBrackets() {

@@ -64,7 +64,7 @@ internal fun BossPortrait(
     ) {
         val shrink = if (fontScale >= 1.3f) 0.88f else 1f
         val side = min(maxWidth, BossHeroSize) * shrink
-        val bloom = side * 1.22f
+        val bloom = side * 1.08f
         Box(
             modifier = Modifier.fillMaxWidth().height(bloom + 8.dp),
             contentAlignment = Alignment.Center,
@@ -98,15 +98,17 @@ private fun rememberBossGlowPulse(lowPerformance: Boolean): Float {
 private fun DrawScope.drawBrightMedallion(pulse: Float) {
     val center = Offset(size.width / 2f, size.height / 2f)
     val bloomRadius = size.minDimension / 2f
-    val disc = bloomRadius * 0.78f
+    val disc = bloomRadius * 0.90f
     drawCircle(
         brush =
             Brush.radialGradient(
-                colors =
-                    listOf(
-                        EmberDeep.copy(alpha = 0.42f * pulse),
-                        EmberMid.copy(alpha = 0.22f * pulse),
-                        Color.Transparent,
+                colorStops =
+                    arrayOf(
+                        0.00f to Color.Transparent,
+                        0.78f to Color.Transparent,
+                        0.90f to EmberHot.copy(alpha = 0.55f * pulse),
+                        0.97f to EmberDeep.copy(alpha = 0.38f * pulse),
+                        1.00f to Color.Transparent,
                     ),
                 center = center,
                 radius = bloomRadius,

@@ -60,6 +60,8 @@ import com.ascend.core.designsystem.realm.RealmDefinition
 import com.ascend.core.designsystem.textanim.RequiemDisplayTitle
 import com.ascend.core.designsystem.theme.StatusPalette
 import com.ascend.core.domain.dungeon.AdaptiveBoss
+import com.ascend.core.domain.dungeon.BossBandAssignment
+import com.ascend.core.domain.dungeon.BossChallengeKind
 import com.ascend.core.domain.dungeon.BossProgress
 import com.ascend.core.domain.dungeon.BossTrial
 import kotlin.math.sin
@@ -67,6 +69,10 @@ import kotlin.math.sin
 internal const val BOSS_STARTER_TITLE = "Starter trial"
 internal const val BOSS_STARTER_GOAL =
     "Complete one workout to begin. There is no deadline, and rest is never penalized."
+internal const val BOSS_PAUSE_ACTION = "Pause trial"
+internal const val BOSS_RESUME_ACTION = "Resume trial"
+internal const val BOSS_PAUSED_COPY =
+    "This trial is paused. Progress is kept, and rest is never penalized."
 internal const val BOSS_ABANDON_ACTION = "Abandon / restart"
 internal const val BOSS_ABANDON_TITLE = "Abandon this trial?"
 internal const val BOSS_ABANDON_BODY =
@@ -99,15 +105,20 @@ internal fun PersonalBattle(
         LaunchedEffect(Unit) { onBattleVisible(false) }
         return
     }
-    val prefs = LocalContext.current.getSharedPreferences(BossTrialStore.prefsName(state.player), 0)
-    val store = remember(prefs) { BossTrialStore(prefs) }
-    var index by remember(store) { mutableStateOf(store.index()) }
+    val context = LocalContext.current
+    val prefs = context.getSharedPreferences(BossTrialStore.prefsName(state.player), 0)
+    val store = remember(prefs, state.player) { BossTrialStore(prefs, state.player) }
+    var index by remember(store) { mutableStateOf(store.currentBossIndex()) }
     var active by remember(store) { mutableStateOf(store.readTrial()) }
     var confirmingAbandon by remember { mutableStateOf(false) }
     val name = AdaptiveBoss.names.getOrNull(index)
-    val recommendedLevel = (index + 1) * AdaptiveBoss.LEVEL_STEP
+    val recommendedLevel = if (index in AdaptiveBoss.names.indices) BossBandAssignment.recommendedLevel(index) else 0
     val firstTime = state.workouts.none { it.isCompleted && it.sets.isNotEmpty() }
     LaunchedEffect(name) { onBattleVisible(name != null) }
+    LaunchedEffect(state.workouts, active, state.player) {
+        BossTrialCredit.apply(context, state.player, state.workouts)
+        active = store.readTrial()
+    }
 
     if (name == null) return
 
@@ -153,14 +164,23 @@ internal fun PersonalBattle(
                 firstTime = firstTime,
                 active = active,
                 lowPerformance = lowPerformance,
+                variant = store.currentVariant(),
                 onStart = { value ->
                     store.save(value)
                     active = value
                 },
                 onVictory = {
                     store.recordVictory()
-                    index++
+                    index = store.currentBossIndex()
                     active = null
+                },
+                onPause = {
+                    store.suspendTrial(System.currentTimeMillis())
+                    active = store.readTrial()
+                },
+                onResume = {
+                    store.resumeTrial(System.currentTimeMillis())
+                    active = store.readTrial()
                 },
                 onAbandon = { confirmingAbandon = true },
             )
@@ -188,14 +208,17 @@ private fun ActiveBossCard(
     firstTime: Boolean,
     active: BossTrial?,
     lowPerformance: Boolean,
+    variant: BossChallengeKind,
     onStart: (BossTrial) -> Unit,
     onVictory: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
     onAbandon: () -> Unit,
 ) {
     val now = System.currentTimeMillis()
     val trial =
-        active ?: remember(state.workouts, firstTime) {
-            if (firstTime) AdaptiveBoss.starter(now) else AdaptiveBoss.offer(state.workouts, now)
+        active ?: remember(state.workouts, firstTime, variant) {
+            if (firstTime) AdaptiveBoss.starter(now) else AdaptiveBoss.offer(state.workouts, now, kind = variant)
         }
     val score = AdaptiveBoss.score(trial, state.workouts, System.currentTimeMillis())
     val copy = bossChallengeCopy(firstTime = firstTime && active == null, trial = trial)
@@ -219,6 +242,8 @@ private fun ActiveBossCard(
         lowPerformance = lowPerformance,
         onStart = onStart,
         onVictory = onVictory,
+        onPause = onPause,
+        onResume = onResume,
         onAbandon = onAbandon,
     )
 }
@@ -337,6 +362,8 @@ private fun BossStatsPanel(
     lowPerformance: Boolean,
     onStart: (BossTrial) -> Unit,
     onVictory: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
     onAbandon: () -> Unit,
 ) {
     val spec = LocalMotionSpec.current
@@ -403,7 +430,7 @@ private fun BossStatsPanel(
             secondary = true,
         )
         Spacer(Modifier.height(8.dp))
-        BossGoalCopy(firstTime = firstTime, active = active, trial = trial, score = score, pulse = pulse)
+        BossGoalCopy(firstTime = firstTime, active = active, trial = trial, pulse = pulse)
         Spacer(Modifier.height(8.dp))
         BossTrialActions(
             name = name,
@@ -414,6 +441,8 @@ private fun BossStatsPanel(
             pulse = pulse,
             onStart = onStart,
             onVictory = onVictory,
+            onPause = onPause,
+            onResume = onResume,
             onAbandon = onAbandon,
         )
     }
@@ -451,7 +480,6 @@ private fun BossGoalCopy(
     firstTime: Boolean,
     active: BossTrial?,
     trial: BossTrial,
-    score: BossProgress,
     pulse: Float,
 ) {
     if (firstTime) {
@@ -461,26 +489,39 @@ private fun BossGoalCopy(
         if (active != null) {
             Spacer(Modifier.height(4.dp))
             BossBodyText(
-                "Complete workouts on ${score.days}/${trial.days} days after starting. No deadline.",
+                if (trial.suspended) {
+                    BOSS_PAUSED_COPY
+                } else {
+                    "Complete one normal workout after starting. No deadline."
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 pulse = pulse,
             )
         }
     } else {
         BossBodyText(
-            "Complete workouts on ${score.days}/${trial.days} days after starting. No deadline.",
+            if (trial.suspended) {
+                BOSS_PAUSED_COPY
+            } else {
+                "Complete one normal workout after starting. No deadline."
+            },
             style = MaterialTheme.typography.bodyMedium,
             pulse = pulse,
         )
         trial.goal?.let {
             Spacer(Modifier.height(4.dp))
             BossBodyText(
-                "${it.name} · ${it.baseline} → ${it.target} ${it.unit} in one session",
+                "A usual session is about ${formatUsual(it.baseline)} ${it.unit}. Substitutions are allowed.",
                 style = MaterialTheme.typography.bodyMedium,
                 pulse = pulse,
             )
         }
     }
+}
+
+private fun formatUsual(value: Double): String {
+    val rounded = (value * 100.0).toInt() / 100.0
+    return if (rounded % 1.0 == 0.0) rounded.toInt().toString() else rounded.toString()
 }
 
 @Composable
@@ -493,6 +534,8 @@ private fun BossTrialActions(
     pulse: Float,
     onStart: (BossTrial) -> Unit,
     onVictory: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
     onAbandon: () -> Unit,
 ) {
     val primary =
@@ -502,21 +545,25 @@ private fun BossTrialActions(
         )
     when {
         active == null -> {
-            if (trial.goal != null) {
-                Button(
-                    onClick = { onStart(trial.copy(started = System.currentTimeMillis())) },
-                    colors = primary,
-                ) {
-                    BossBodyText("Start challenge", style = MaterialTheme.typography.labelLarge, pulse = pulse)
-                }
-                Spacer(Modifier.height(4.dp))
-            }
             Button(
-                onClick = { onStart(trial.copy(started = System.currentTimeMillis(), goal = null)) },
+                onClick = { onStart(trial.copy(started = System.currentTimeMillis())) },
                 colors = primary,
             ) {
                 BossBodyText(
-                    if (firstTime) "Start starter trial" else "Start with consistency only",
+                    if (firstTime) "Start starter trial" else "Start trial",
+                    style = MaterialTheme.typography.labelLarge,
+                    pulse = pulse,
+                )
+            }
+        }
+        trial.suspended -> {
+            BossBodyText(BOSS_PAUSED_COPY, style = MaterialTheme.typography.bodyMedium, pulse = pulse)
+            Button(onClick = onResume, colors = primary) {
+                BossBodyText(BOSS_RESUME_ACTION, style = MaterialTheme.typography.labelLarge, pulse = pulse)
+            }
+            TextButton(onClick = onAbandon) {
+                BossBodyText(
+                    BOSS_ABANDON_ACTION,
                     style = MaterialTheme.typography.labelLarge,
                     pulse = pulse,
                 )
@@ -529,20 +576,10 @@ private fun BossTrialActions(
             }
         }
         else -> {
-            if (score.breakthrough) {
-                BossBodyText("Breakthrough earned · +250", style = MaterialTheme.typography.bodyMedium, pulse = pulse)
-            } else if (trial.goal != null) {
-                TextButton(onClick = { onStart(trial.copy(goal = null)) }) {
-                    BossBodyText(
-                        "Switch to consistency · keep days",
-                        style = MaterialTheme.typography.labelLarge,
-                        pulse = pulse,
-                    )
-                }
-            } else {
+            TextButton(onClick = onPause) {
                 BossBodyText(
-                    "Consistency · finish all days for +250",
-                    style = MaterialTheme.typography.bodyMedium,
+                    BOSS_PAUSE_ACTION,
+                    style = MaterialTheme.typography.labelLarge,
                     pulse = pulse,
                 )
             }

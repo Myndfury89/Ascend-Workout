@@ -18,6 +18,11 @@ data class BossTrial(
     val days: Int,
     val goal: BossGoal?,
     val zone: String,
+    val kind: BossChallengeKind = BossChallengeKind.WORKOUT,
+    val suspended: Boolean = false,
+    val suspendedAt: Long? = null,
+    val resumedAt: Long? = null,
+    val creditedWorkoutIds: Set<String> = emptySet(),
 )
 
 data class BossProgress(
@@ -30,14 +35,8 @@ object AdaptiveBoss {
     const val HP = 1000
     const val LEVEL_STEP = 5
     private const val WINDOW_MS = 2419200000L // 28 days
-    private const val WINDOW_WEEKS = 4.0
-    private const val WEEK_DAYS = 7
     private const val MIN_SAMPLES = 3
     private const val DISTANCE_SCALE = 100.0
-    private const val CHALLENGE_FACTOR = 1.05
-    private const val MAX_FACTOR = 1.1
-    private const val ROUTINE_DAMAGE = 750
-    private const val BONUS_DAMAGE = HP - ROUTINE_DAMAGE
     private const val MAX_PARTY = 5
     private const val PARTY_HP_SHARE = 800
 
@@ -71,33 +70,26 @@ object AdaptiveBoss {
     private fun valid(log: List<Workout>) = log.filter { it.isCompleted && it.sets.isNotEmpty() }.distinctBy { it.id }
 
     /**
-     * A first-time player has no completed sessions, so the trial is a single safe consistency day:
-     * log one workout, with no performance target and no deadline.
+     * A first-time player has no completed sessions, so the trial is a single safe workout:
+     * log one normal session, with no performance target and no deadline.
      */
     fun starter(
         now: Long,
         zone: String = ZoneId.systemDefault().id,
-    ): BossTrial = offer(emptyList(), now, zone)
+    ): BossTrial = offer(emptyList(), now, zone, BossChallengeKind.WORKOUT)
 
     fun offer(
         history: List<Workout>,
         now: Long,
         zone: String = ZoneId.systemDefault().id,
+        kind: BossChallengeKind = BossChallengeKind.WORKOUT,
     ): BossTrial {
         val recent = valid(history).filter { it.performedAt in (now - WINDOW_MS)..now }
-        val days = recent.map { it.performedAt.day(zone) }.distinct().size
-        val samples = recent.flatMap { it.totals().entries }.groupBy({ it.key }, { it.value })
-        val goal =
-            samples.entries.sortedByDescending { it.value.size }.firstNotNullOfOrNull { (key, values) ->
-                if (values.size < MIN_SAMPLES) return@firstNotNullOfOrNull null
-                val sorted = values.sorted()
-                val median = (sorted[(sorted.size - 1) / 2] + sorted[sorted.size / 2]) / 2
-                val scale = if (key.third.startsWith("distance")) DISTANCE_SCALE else 1.0
-                val target = (median * CHALLENGE_FACTOR * scale).roundToInt() / scale
-                if (target <= median || target > median * MAX_FACTOR) return@firstNotNullOfOrNull null
-                BossGoal(key.first, key.second, key.third, median, target)
-            }
-        return BossTrial(now, (days / WINDOW_WEEKS).roundToInt().coerceIn(1, WEEK_DAYS), goal, zone)
+        val days = recent.map { it.performedAt.day(zone) }.distinct().size.coerceAtLeast(1)
+        val resolved = resolveKind(kind, recent)
+        val goal = if (resolved == BossChallengeKind.WORKOUT) null else typicalGoal(recent, resolved)
+        val actualKind = if (goal == null) BossChallengeKind.WORKOUT else resolved
+        return BossTrial(now, days.coerceAtMost(1), goal, zone, actualKind)
     }
 
     fun score(
@@ -105,20 +97,47 @@ object AdaptiveBoss {
         history: List<Workout>,
         now: Long,
     ): BossProgress {
-        val sessions = valid(history).filter { it.performedAt > trial.started && it.performedAt <= now }
-        val days = sessions.map { it.performedAt.day(trial.zone) }.distinct().size.coerceAtMost(trial.days)
-        val goal = trial.goal
-        val hit =
-            if (goal == null) {
-                days == trial.days
-            } else {
-                sessions.any { session ->
-                    session.totals().any { (key, amount) ->
-                        key.first == goal.exercise && key.third == goal.unit && amount >= goal.target
-                    }
-                }
-            }
-        return BossProgress(days, hit, ROUTINE_DAMAGE * days / trial.days + if (hit) BONUS_DAMAGE else 0)
+        val credited = creditedSessions(trial, history, now)
+        val hit = credited.isNotEmpty() || trial.creditedWorkoutIds.isNotEmpty()
+        return BossProgress(if (hit) 1 else 0, hit, if (hit) HP else 0)
+    }
+
+    fun creditedSessions(
+        trial: BossTrial,
+        history: List<Workout>,
+        now: Long,
+    ): List<Workout> {
+        val eligible = valid(history).filter { session -> countsToward(trial, session, now) }
+        val matching = eligible.filter { qualifies(trial, it) }
+        val already = valid(history).filter { it.id in trial.creditedWorkoutIds }
+        return (matching + already).distinctBy { it.id }
+    }
+
+    fun countsToward(
+        trial: BossTrial,
+        session: Workout,
+        now: Long,
+    ): Boolean {
+        if (session.performedAt <= trial.started || session.performedAt > now) return false
+        val pausedAt = trial.suspendedAt
+        val resumedAt = trial.resumedAt
+        if (trial.suspended && pausedAt != null && session.performedAt > pausedAt) return false
+        if (!trial.suspended && pausedAt != null && resumedAt != null) {
+            if (session.performedAt > pausedAt && session.performedAt <= resumedAt) return false
+        }
+        return true
+    }
+
+    fun qualifies(
+        trial: BossTrial,
+        session: Workout,
+    ): Boolean {
+        val goal = trial.goal ?: return true
+        val unitTotal =
+            session.totals().entries
+                .filter { (key, _) -> sameUnit(key.third, goal.unit) }
+                .sumOf { it.value }
+        return unitTotal >= goal.target
     }
 
     /** Each member has the same 1,000 point budget. Call with the full roster including inactive members. */
@@ -126,4 +145,50 @@ object AdaptiveBoss {
         require(roster.size in 2..MAX_PARTY)
         return (PARTY_HP_SHARE * roster.size - roster.values.sumOf { it.damage.coerceIn(0, HP) }).coerceAtLeast(0)
     }
+
+    private fun resolveKind(
+        requested: BossChallengeKind,
+        recent: List<Workout>,
+    ): BossChallengeKind {
+        if (requested == BossChallengeKind.WORKOUT) return BossChallengeKind.WORKOUT
+        return if (samplesFor(recent, requested).isNotEmpty()) requested else BossChallengeKind.WORKOUT
+    }
+
+    private fun typicalGoal(
+        recent: List<Workout>,
+        kind: BossChallengeKind,
+    ): BossGoal? {
+        val samples = samplesFor(recent, kind)
+        val usable = samples.entries.filter { it.value.size >= MIN_SAMPLES }.maxByOrNull { it.value.size } ?: return null
+        val sorted = usable.value.sorted()
+        val median = (sorted[(sorted.size - 1) / 2] + sorted[sorted.size / 2]) / 2
+        val scale = if (usable.key.third.startsWith("distance")) DISTANCE_SCALE else 1.0
+        val target = (median * scale).roundToInt() / scale
+        if (target <= 0.0) return null
+        return BossGoal(usable.key.first, usable.key.second, usable.key.third, median, target)
+    }
+
+    private fun samplesFor(
+        recent: List<Workout>,
+        kind: BossChallengeKind,
+    ): Map<Triple<String, String, String>, List<Double>> =
+        recent.flatMap { it.totals().entries }
+            .groupBy({ it.key }, { it.value })
+            .filterKeys { key ->
+                when (kind) {
+                    BossChallengeKind.REPS -> key.third == "reps"
+                    BossChallengeKind.DISTANCE -> key.third.startsWith("distance")
+                    BossChallengeKind.SECONDS -> key.third == "seconds"
+                    BossChallengeKind.WORKOUT -> false
+                }
+            }
+
+    private fun sameUnit(
+        actual: String,
+        expected: String,
+    ): Boolean =
+        when {
+            expected.startsWith("distance") -> actual.startsWith("distance")
+            else -> actual == expected
+        }
 }

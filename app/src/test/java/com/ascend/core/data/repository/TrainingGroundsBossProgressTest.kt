@@ -19,6 +19,7 @@ import com.ascend.core.domain.repository.CompleteWorkoutResult
 import com.ascend.core.domain.repository.NewSetSpec
 import com.ascend.core.domain.repository.NewWorkoutSpec
 import com.ascend.core.domain.usecase.SeedExerciseCatalogUseCase
+import com.ascend.feature.workouts.BossTrialCredit
 import com.ascend.feature.workouts.BossTrialStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -130,7 +131,7 @@ class TrainingGroundsBossProgressTest {
             val prefs =
                 context.getSharedPreferences(BossTrialStore.prefsName(LOCAL_USER_ID), Context.MODE_PRIVATE)
             prefs.edit().clear().apply()
-            val store = BossTrialStore(prefs)
+            val store = BossTrialStore(prefs, LOCAL_USER_ID)
             store.save(AdaptiveBoss.starter(System.currentTimeMillis(), "UTC"))
             store.abandon()
 
@@ -139,5 +140,36 @@ class TrainingGroundsBossProgressTest {
             val historyAfter = workouts.observeWorkoutsForUser(LOCAL_USER_ID).first()
             assertEquals(historyBefore.map { it.id }, historyAfter.map { it.id })
             assertEquals(historyBefore.single().sets.map { it.id }, historyAfter.single().sets.map { it.id })
+        }
+
+    @Test
+    fun `the same logged workout counts toward the trial only once`() =
+        runTest {
+            val started = System.currentTimeMillis() - 1_000L
+            val trial = AdaptiveBoss.starter(started, "UTC")
+            val workoutId =
+                workouts.createWorkout(NewWorkoutSpec(userId = LOCAL_USER_ID, title = "Boxing"))
+            workouts.addSet(
+                workoutId,
+                NewSetSpec(exerciseId = "ex-boxing", volume = 180.0, unit = "seconds", durationSeconds = 180),
+            )
+            workouts.completeWorkout(workoutId)
+
+            val history = workouts.observeWorkoutsForUser(LOCAL_USER_ID).first()
+            val first = AdaptiveBoss.score(trial, history, System.currentTimeMillis())
+            val second = AdaptiveBoss.score(trial, history + history, System.currentTimeMillis())
+            assertEquals(AdaptiveBoss.HP, first.damage)
+            assertEquals(first.damage, second.damage)
+            assertEquals(1, AdaptiveBoss.creditedSessions(trial, history + history, System.currentTimeMillis()).size)
+
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val prefs =
+                context.getSharedPreferences(BossTrialStore.prefsName(LOCAL_USER_ID), Context.MODE_PRIVATE)
+            prefs.edit().clear().apply()
+            val store = BossTrialStore(prefs, LOCAL_USER_ID)
+            store.save(trial)
+            BossTrialCredit.apply(context, LOCAL_USER_ID, history)
+            BossTrialCredit.apply(context, LOCAL_USER_ID, history)
+            assertEquals(setOf(workoutId), store.readTrial()!!.creditedWorkoutIds)
         }
 }

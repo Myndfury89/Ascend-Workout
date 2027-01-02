@@ -1,5 +1,6 @@
 package com.ascend.feature.workouts
 
+import com.ascend.core.domain.dungeon.BossChallengeKind
 import com.ascend.core.domain.dungeon.BossGoal
 import com.ascend.core.domain.dungeon.BossTrial
 import kotlin.math.roundToInt
@@ -17,8 +18,8 @@ internal data class BossChallengeCopy(
 )
 
 /**
- * Display-only wording for the current trial. Uses the existing starter, day count,
- * and optional performance goal. Does not change scoring.
+ * Display-only wording for the current trial. A standard trial is one normal workout
+ * scaled to the player's recent training. Substitutions stay allowed.
  */
 private const val AMOUNT_SCALE = 100.0
 
@@ -27,20 +28,18 @@ internal fun bossChallengeCopy(
     trial: BossTrial,
 ): BossChallengeCopy {
     val goal = trial.goal
-    val days = trial.days.coerceAtLeast(1)
     val toDefeat =
         when {
-            firstTime || (goal == null && days == 1) -> "Complete 1 workout"
-            goal == null -> "Log workouts on $days days"
-            days <= 1 -> performanceRequirement(goal)
-            else -> "${performanceRequirement(goal)}, and log workouts on $days days"
+            firstTime || (goal == null && trial.kind == BossChallengeKind.WORKOUT) -> "Complete 1 normal workout"
+            goal == null -> "Complete 1 normal workout"
+            else -> performanceRequirement(goal)
         }
     val challengeType =
         when {
-            goal == null && (firstTime || days == 1) -> "Workouts"
-            goal == null -> "Consistency"
+            goal == null -> "Workouts"
             goal.unit.startsWith("distance") -> "Distance"
             goal.unit == "reps" -> "Reps"
+            goal.unit == "seconds" -> "Time"
             else -> "Workouts"
         }
     return BossChallengeCopy(toDefeat = toDefeat, challengeType = challengeType)
@@ -51,10 +50,11 @@ private fun performanceRequirement(goal: BossGoal): String {
     return when {
         goal.unit.startsWith("distance") -> {
             val unit = goal.unit.removePrefix("distance").trim().ifBlank { "distance" }
-            "Cover $amount $unit of ${goal.name} in one session"
+            "Cover about $amount $unit in one workout, or a similar substitute"
         }
-        goal.unit == "seconds" -> "Complete $amount seconds of ${goal.name} in one session"
-        else -> "Reach $amount ${goal.name} reps in one session"
+        goal.unit == "seconds" ->
+            "Complete about $amount seconds of ${goal.name} in one workout, or a similar substitute"
+        else -> "Complete about $amount ${goal.name} reps in one workout, or a similar substitute"
     }
 }
 

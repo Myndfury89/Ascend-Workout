@@ -98,9 +98,41 @@ class PersonalBattleScreenshotTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = context.getSharedPreferences(BossTrialStore.prefsName(player), Context.MODE_PRIVATE)
         prefs.edit().clear().apply()
-        BossTrialStore(prefs).save(AdaptiveBoss.starter(1L, "UTC"))
+        BossTrialStore(prefs, player).save(AdaptiveBoss.starter(1L, "UTC"))
         capture("realm_boss_active_trial.png", CaptureOptions(realmLevel = 24)) {
             workoutScreen(player, realmLevel = 24)
+        }
+    }
+
+    @Test
+    fun seededPlayerAlphaBossCard() {
+        val player = "shot-seed-alpha"
+        clearBossPrefs(player)
+        capture("realm_boss_seed_alpha.png", CaptureOptions(reducedMotion = true)) {
+            workoutScreen(player, lowPerformance = true)
+        }
+    }
+
+    @Test
+    fun seededPlayerBravoBossCard() {
+        val player = "shot-seed-bravo"
+        clearBossPrefs(player)
+        capture("realm_boss_seed_bravo.png", CaptureOptions(reducedMotion = true)) {
+            workoutScreen(player, lowPerformance = true)
+        }
+    }
+
+    @Test
+    fun suspendedTrialBossCard() {
+        val player = "shot-suspended-trial"
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences(BossTrialStore.prefsName(player), Context.MODE_PRIVATE)
+        prefs.edit().clear().apply()
+        val store = BossTrialStore(prefs, player)
+        store.save(AdaptiveBoss.starter(1L, "UTC"))
+        store.suspendTrial(2L)
+        capture("realm_boss_suspended_trial.png", CaptureOptions(reducedMotion = true)) {
+            workoutScreen(player, lowPerformance = true)
         }
     }
 

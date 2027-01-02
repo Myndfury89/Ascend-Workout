@@ -2,6 +2,7 @@
 
 package com.ascend.feature.workouts
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -25,6 +26,7 @@ import com.ascend.core.model.WorkoutSet
 import com.ascend.core.model.WorkoutStatus
 import com.ascend.navigation.LogWorkout
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -74,6 +76,7 @@ class LogWorkoutViewModel
         private val workoutRepository: WorkoutRepository,
         private val seedExerciseCatalog: SeedExerciseCatalogUseCase,
         private val savedStateHandle: SavedStateHandle,
+        @param:ApplicationContext private val context: Context,
     ) : ViewModel() {
         private val route = savedStateHandle.toRoute<LogWorkout>()
         private val userId = MutableStateFlow<String?>(null)
@@ -199,7 +202,10 @@ class LogWorkoutViewModel
                 val before = playerRepository.observeProgress(requireNotNull(userId.value)).first()
                 when (val result = workoutRepository.completeWorkout(id)) {
                     is CompleteWorkoutResult.Completed -> {
-                        val progress = playerRepository.observeProgress(requireNotNull(userId.value)).first()
+                        val uid = requireNotNull(userId.value)
+                        val history = workoutRepository.observeWorkoutsForUser(uid).first()
+                        BossTrialCredit.apply(context, uid, history)
+                        val progress = playerRepository.observeProgress(uid).first()
                         val workout = workoutRepository.getWorkout(id)
                         val gains =
                             result.attributeDeltas

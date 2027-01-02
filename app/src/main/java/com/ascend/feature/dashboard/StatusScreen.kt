@@ -35,12 +35,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ascend.R
 import com.ascend.core.common.CommunityAccess
 import com.ascend.core.common.CommunityFeatures
+import com.ascend.core.common.PrivacyPolicy
 import com.ascend.core.designsystem.component.DeviceStorageNotice
 import com.ascend.core.designsystem.motion.MotionSpec
 import com.ascend.core.designsystem.sigil.SigilState
@@ -108,6 +112,7 @@ fun StatusScreen(
         )
     val reduced = state.reducedMotion
     val motionSpec = MotionSpec(reducedMotion = reduced)
+    val context = LocalContext.current
     // Adopted refined direction: warm Berserker (handoff hue ~25); Monk/Mage unchanged.
     val accent = classAccent(data.variant, warm = true)
 
@@ -173,6 +178,8 @@ fun StatusScreen(
                 onYourAscended = onYourAscended,
                 onAccount = onAccount,
             )
+            Spacer(Modifier.height(10.dp))
+            PrivacyPolicyLink(onClick = { context.startActivity(PrivacyPolicy.viewIntent()) })
             Spacer(Modifier.height(20.dp))
             // Persistent on-device storage notice below the core Status content, so existing users
             // (who never see onboarding again) can still discover where their data lives.
@@ -407,5 +414,20 @@ internal fun StatusUtilityActions(
                 Text("Account")
             }
         }
+    }
+}
+
+/**
+ * Always-visible privacy policy entry. Status is the persistent hub existing users return to, and
+ * the app has no separate settings/about screen.
+ */
+@Suppress("FunctionNaming")
+@Composable
+internal fun PrivacyPolicyLink(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedButton(onClick = onClick, modifier = modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.privacy_policy))
     }
 }

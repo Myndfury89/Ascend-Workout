@@ -10,6 +10,7 @@
 
     <!-- On-device storage notice (shown in onboarding review and on Status) -->
     <string name="device_storage_notice">Workouts and progress are stored on this device. Uninstalling Ascend or clearing app data deletes them. Ascend cannot recover them if you lose this device.</string>
+    <string name="privacy_policy">Privacy Policy</string>
 
     <!-- Placeholder screen copy (Phase 1 static screens) -->
     <string name="status_placeholder">Your ascension begins here.</string>

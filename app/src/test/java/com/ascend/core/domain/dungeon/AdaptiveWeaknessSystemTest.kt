@@ -36,25 +36,38 @@ class AdaptiveWeaknessSystemTest {
         val beginner = distanceSession(day * 11, 3.0, "km", "run")
         val veteranHistory = (1..24).map { liftSession(day * it, 100.0, 5, "bench") }
         val veteran = liftSession(day * 30, 100.0, 5, "bench")
-        val boxer = durationSession(day * 11, 1800, "ex-boxing", "Boxing")
-        val mobility = durationSession(day * 11, 900, "ex-mobility", "Mobility")
+        val boxerHistory =
+            listOf(
+                durationSession(day * 11, 1500, "ex-boxing", "Boxing"),
+                durationSession(day * 12, 1500, "ex-boxing", "Boxing"),
+                durationSession(day * 13, 2400, "ex-boxing", "Boxing"),
+            )
+        val boxer = durationSession(day * 14, 1800, "ex-boxing", "Boxing")
+        val mobilityHistory = (1..3).map { durationSession(day * it, 1200, "ex-mobility", "Mobility") }
+        val mobility = durationSession(day * 11, 1500, "ex-mobility", "Mobility")
         val newbie = durationSession(day * 11, 600, "ex-walk", "Walk")
 
-        assertEquals(AdaptiveBoss.HP, AdaptiveBoss.score(trial, listOf(beginner), day * 11).damage)
-        assertEquals(AdaptiveBoss.HP, AdaptiveBoss.score(trial, veteranHistory + veteran, day * 30).damage)
-        assertEquals(AdaptiveBoss.HP, AdaptiveBoss.score(trial, listOf(boxer), day * 11).damage)
-        assertEquals(AdaptiveBoss.HP, AdaptiveBoss.score(trial, listOf(mobility), day * 11).damage)
-        assertEquals(AdaptiveBoss.HP, AdaptiveBoss.score(trial, listOf(newbie), day * 11).damage)
+        val beginnerScore = AdaptiveBoss.score(trial, listOf(beginner), day * 11)
+        val veteranScore = AdaptiveBoss.score(trial, veteranHistory + veteran, day * 30)
+        val boxerScore = AdaptiveBoss.score(trial, boxerHistory + boxer, day * 14)
+        val mobilityScore = AdaptiveBoss.score(trial, mobilityHistory + mobility, day * 11)
+        val newbieScore = AdaptiveBoss.score(trial, listOf(newbie), day * 11)
+
+        assertEquals(AdaptiveBoss.HP, beginnerScore.damage)
+        assertEquals(AdaptiveBoss.HP, veteranScore.damage)
+        assertEquals(AdaptiveBoss.HP, boxerScore.damage)
+        assertEquals(AdaptiveBoss.HP, mobilityScore.damage)
+        assertEquals(AdaptiveBoss.HP, newbieScore.damage)
         assertEquals(PerformanceDataTier.BASIC, ActivityPerformanceProfiler.tier(boxer))
         assertFalse(ActivityPerformanceProfiler.ADVANCED_AVAILABLE)
-        assertEquals(CombatFeedback.HIT, AdaptiveBoss.score(trial, listOf(beginner), day * 11).recap?.feedback)
-        assertEquals(
-            CombatFeedback.HIT,
-            AdaptiveBoss.score(trial, veteranHistory + veteran, day * 30).recap?.feedback,
-        )
-        assertEquals(CombatFeedback.HIT, AdaptiveBoss.score(trial, listOf(boxer), day * 11).recap?.feedback)
-        assertEquals(CombatFeedback.HIT, AdaptiveBoss.score(trial, listOf(mobility), day * 11).recap?.feedback)
-        assertEquals(CombatFeedback.HIT, AdaptiveBoss.score(trial, listOf(newbie), day * 11).recap?.feedback)
+        assertEquals(CombatFeedback.HIT, beginnerScore.recap?.feedback)
+        assertEquals(CombatFeedback.CRITICAL_HIT, veteranScore.recap?.feedback)
+        assertEquals(CombatFeedback.HEAVY_CRITICAL, boxerScore.recap?.feedback)
+        assertEquals(CombatFeedback.BREAKTHROUGH, mobilityScore.recap?.feedback)
+        assertEquals(CombatFeedback.HIT, newbieScore.recap?.feedback)
+        assertFalse(veteranScore.recap!!.verifiedPr)
+        assertFalse(boxerScore.recap!!.verifiedPr)
+        assertTrue(mobilityScore.recap!!.verifiedPr)
     }
 
     @Test

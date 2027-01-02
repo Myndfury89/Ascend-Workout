@@ -16,10 +16,11 @@ internal object WeaknessHitCollector {
         trial?.goal?.let { goal ->
             goalHit(workout, goal)?.let(hits::add)
         }
-        if (profile != null) {
+        hits += baselineHits(workout, history, now)
+        if (profile != null && hits.isEmpty()) {
             hits += weaknessHits(profile, workout, history, now)
         }
-        return hits
+        return hits.distinctBy { "${it.label}:${it.metric}:${it.unit}" }
     }
 
     private fun goalHit(
@@ -46,6 +47,29 @@ internal object WeaknessHitCollector {
             } ?: return null
         return samples.firstOrNull { it.metric == metric }?.value
     }
+
+    private fun baselineHits(
+        workout: Workout,
+        history: List<Workout>,
+        now: Long,
+    ): List<CriticalHitLine> =
+        ActivityPerformanceProfiler.profiles(workout).mapNotNull { sample ->
+            if (sample.metric == MeasuredMetric.PACE_METERS_PER_SECOND) return@mapNotNull null
+            val baseline =
+                PersonalBaselineCalculator.baseline(history, sample.exerciseId, sample.metric, now, workout.id)
+            val goal = baseline.typical28Day ?: return@mapNotNull null
+            if (sample.value < goal) return@mapNotNull null
+            val over = if (goal <= 0.0) 0.0 else ((sample.value - goal) / goal) * PERCENT
+            val category = WeaknessMetricMap.categoryFor(sample.metric)
+            CriticalHitLine(
+                category?.let(BossWeaknessCatalog::label) ?: "Baseline",
+                sample.exerciseName,
+                goal,
+                sample.value,
+                over.coerceAtLeast(0.0),
+                WeaknessMetricMap.unitLabel(sample.metric),
+            )
+        }
 
     private fun weaknessHits(
         profile: BossWeaknessProfile,

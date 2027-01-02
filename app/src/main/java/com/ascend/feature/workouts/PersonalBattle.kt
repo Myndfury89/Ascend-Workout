@@ -50,27 +50,22 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ascend.R
 import com.ascend.core.designsystem.motion.LocalMotionSpec
 import com.ascend.core.designsystem.realm.RealmDefinition
 import com.ascend.core.designsystem.textanim.RequiemDisplayTitle
 import com.ascend.core.designsystem.theme.StatusPalette
 import com.ascend.core.domain.dungeon.AdaptiveBoss
-import com.ascend.core.domain.dungeon.AdaptiveWeaknessBalance
 import com.ascend.core.domain.dungeon.BossBandAssignment
 import com.ascend.core.domain.dungeon.BossChallengeKind
 import com.ascend.core.domain.dungeon.BossProgress
 import com.ascend.core.domain.dungeon.BossRewardState
 import com.ascend.core.domain.dungeon.BossTrial
-import com.ascend.core.domain.dungeon.CombatFeedback
 import com.ascend.core.domain.dungeon.WeaknessCategory
-import com.ascend.core.domain.dungeon.WeaknessRecap
 import kotlin.math.sin
 
 internal const val BOSS_STARTER_TITLE = "Starter trial"
@@ -238,34 +233,50 @@ private fun ActiveBossCard(
         AdaptiveBoss.score(trial, state.workouts, System.currentTimeMillis(), state.classId, rewardState)
     val copy = bossChallengeCopy(trial = trial, bossIndex = index)
     var flashWhite by remember(score.recap) { mutableStateOf(false) }
-    BossDisplayText(BOSS_BATTLE_HEADER, maxFontSize = 22.sp, pulse = 1f, strong = true)
-    Spacer(Modifier.height(6.dp))
-    BossHeroStage(
-        index = index,
-        name = name,
-        playerLevel = state.level,
-        copy = copy,
-        lowPerformance = lowPerformance,
-        weaknessEffect = score.recap?.weaknessEffect,
-        flashWhite = flashWhite,
-    )
-    Spacer(Modifier.height(8.dp))
-    BossStatsPanel(
-        name = name,
-        recommendedLevel = recommendedLevel,
-        firstTime = firstTime,
-        active = active,
-        trial = trial,
-        score = score,
-        lowPerformance = lowPerformance,
-        rewardState = rewardState,
-        onStart = onStart,
-        onVictory = onVictory,
-        onPause = onPause,
-        onResume = onResume,
-        onAbandon = onAbandon,
-        onFlash = { flashWhite = it },
-    )
+    var beat by remember(score.recap) {
+        mutableStateOf(if (score.recap == null) CombatBeat.SETTLED else CombatBeat.ANNOUNCEMENT)
+    }
+    Box(Modifier.fillMaxWidth()) {
+        Column {
+            BossDisplayText(BOSS_BATTLE_HEADER, maxFontSize = 22.sp, pulse = 1f, strong = true)
+            Spacer(Modifier.height(6.dp))
+            BossHeroStage(
+                index = index,
+                name = name,
+                playerLevel = state.level,
+                copy = copy,
+                lowPerformance = lowPerformance,
+                weaknessEffect = score.recap?.weaknessEffect,
+                flashWhite = flashWhite,
+            )
+            Spacer(Modifier.height(8.dp))
+            BossStatsPanel(
+                name = name,
+                recommendedLevel = recommendedLevel,
+                firstTime = firstTime,
+                active = active,
+                trial = trial,
+                score = score,
+                lowPerformance = lowPerformance,
+                rewardState = rewardState,
+                feedbackSettled = beat == CombatBeat.SETTLED,
+                onStart = onStart,
+                onVictory = onVictory,
+                onPause = onPause,
+                onResume = onResume,
+                onAbandon = onAbandon,
+            )
+        }
+        score.recap?.let { recap ->
+            CombatFeedbackOverlay(
+                recap = recap,
+                pulse = 1f,
+                onFlash = { flashWhite = it },
+                onBeat = { beat = it },
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+    }
 }
 
 @Composable
@@ -389,12 +400,12 @@ private fun BossStatsPanel(
     score: BossProgress,
     lowPerformance: Boolean,
     rewardState: BossRewardState,
+    feedbackSettled: Boolean,
     onStart: (BossTrial) -> Unit,
     onVictory: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onAbandon: () -> Unit,
-    onFlash: (Boolean) -> Unit,
 ) {
     val spec = LocalMotionSpec.current
     val animate = !spec.reducedMotion && !lowPerformance
@@ -474,12 +485,12 @@ private fun BossStatsPanel(
             score = score,
             pulse = pulse,
             rewardState = rewardState,
+            feedbackSettled = feedbackSettled,
             onStart = onStart,
             onVictory = onVictory,
             onPause = onPause,
             onResume = onResume,
             onAbandon = onAbandon,
-            onFlash = onFlash,
         )
     }
 }
@@ -564,11 +575,6 @@ private fun BossGoalCopy(
     }
 }
 
-private fun formatMetric(value: Double): String {
-    val rounded = (value * 10.0).toInt() / 10.0
-    return if (rounded % 1.0 == 0.0) rounded.toInt().toString() else rounded.toString()
-}
-
 private fun formatUsual(value: Double): String {
     val rounded = (value * 100.0).toInt() / 100.0
     return if (rounded % 1.0 == 0.0) rounded.toInt().toString() else rounded.toString()
@@ -583,12 +589,12 @@ private fun BossTrialActions(
     score: BossProgress,
     pulse: Float,
     rewardState: BossRewardState,
+    feedbackSettled: Boolean,
     onStart: (BossTrial) -> Unit,
     onVictory: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onAbandon: () -> Unit,
-    onFlash: (Boolean) -> Unit,
 ) {
     val primary =
         ButtonDefaults.buttonColors(
@@ -622,16 +628,14 @@ private fun BossTrialActions(
         }
         score.damage == AdaptiveBoss.HP -> {
             BossBodyText("$name defeated", style = MaterialTheme.typography.bodyMedium, pulse = pulse)
-            score.recap?.let { recap ->
-                BossHitRecap(
-                    recap = recap,
-                    pulse = pulse,
-                    lifetimePrCount = rewardState.lifetimePrCount,
-                    onFlash = onFlash,
-                )
-            }
-            Button(onClick = onVictory, colors = primary) {
-                BossBodyText("Record victory", style = MaterialTheme.typography.labelLarge, pulse = pulse)
+            if (feedbackSettled) {
+                if (trial.bossIndex in rewardState.recordMarks) {
+                    Spacer(Modifier.height(4.dp))
+                    BossBodyText(BOSS_RECORD_MARK, style = MaterialTheme.typography.bodyMedium, pulse = pulse)
+                }
+                Button(onClick = onVictory, colors = primary) {
+                    BossBodyText("Record victory", style = MaterialTheme.typography.labelLarge, pulse = pulse)
+                }
             }
         }
         else -> {
@@ -650,120 +654,6 @@ private fun BossTrialActions(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun BossHitRecap(
-    recap: WeaknessRecap,
-    pulse: Float,
-    lifetimePrCount: Int,
-    onFlash: (Boolean) -> Unit,
-) {
-    val breakthrough = recap.feedback == CombatFeedback.BREAKTHROUGH
-    Spacer(Modifier.height(4.dp))
-    BossDisplayText(
-        recap.headline,
-        maxFontSize = if (breakthrough) 26.sp else 18.sp,
-        pulse = pulse,
-        strong = true,
-        brighter = breakthrough,
-    )
-    Spacer(Modifier.height(4.dp))
-    BossDisplayText(
-        recap.hitDamage.toString(),
-        maxFontSize = if (breakthrough) 36.sp else 28.sp,
-        pulse = pulse,
-        strong = true,
-        brighter = breakthrough,
-    )
-    recap.criticalHits.forEach { hit ->
-        Spacer(Modifier.height(4.dp))
-        val over =
-            if (hit.overPercent > 0.0) {
-                " · ${formatMetric(hit.overPercent)}% over goal"
-            } else {
-                " · goal met"
-            }
-        BossBodyText(
-            "${hit.label}: ${hit.metric} goal ${formatMetric(hit.goal)} ${hit.unit}, " +
-                "actual ${formatMetric(hit.actual)} ${hit.unit}$over",
-            style = MaterialTheme.typography.bodyMedium,
-            pulse = pulse,
-        )
-    }
-    Spacer(Modifier.height(4.dp))
-    BossBodyText(recap.combatEffect, style = MaterialTheme.typography.bodyMedium, pulse = pulse)
-    if (recap.classAffinity) {
-        Spacer(Modifier.height(4.dp))
-        BossBodyText(
-            stringResource(R.string.class_resonance),
-            style = MaterialTheme.typography.bodyMedium,
-            pulse = pulse,
-            strong = true,
-        )
-    }
-    BossBodyText(
-        "Combat ${recap.combatPercent}%",
-        style = MaterialTheme.typography.bodySmall,
-        pulse = pulse,
-        secondary = true,
-    )
-    if (breakthrough) {
-        Spacer(Modifier.height(8.dp))
-        BreakthroughMoment(recap = recap, pulse = pulse, onFlash = onFlash)
-    }
-    Spacer(Modifier.height(8.dp))
-    BossExecutionRecap(recap = recap, pulse = pulse)
-    if (recap.recordMarkEarned || recap.hasRecordMark) {
-        Spacer(Modifier.height(4.dp))
-        BossBodyText(
-            if (recap.recordMarkEarned) BOSS_RECORD_MARK_EARNED else BOSS_RECORD_MARK,
-            style = MaterialTheme.typography.bodyMedium,
-            pulse = pulse,
-            strong = true,
-        )
-    }
-    if (lifetimePrCount > 0 || recap.lifetimePrCount > 0) {
-        Spacer(Modifier.height(4.dp))
-        BossBodyText(
-            "Boss battle PRs: ${maxOf(lifetimePrCount, recap.lifetimePrCount)}",
-            style = MaterialTheme.typography.bodySmall,
-            pulse = pulse,
-            secondary = true,
-        )
-    }
-}
-
-@Composable
-private fun BossExecutionRecap(
-    recap: WeaknessRecap,
-    pulse: Float,
-) {
-    val strong = recap.overkill >= AdaptiveWeaknessBalance.OVERKILL_STRONG
-    val finisher = recap.overkill >= AdaptiveWeaknessBalance.OVERKILL_FINISHER
-    BossDisplayText(
-        AdaptiveWeaknessBalance.FEEDBACK_EXECUTION,
-        maxFontSize =
-            if (finisher) {
-                26.sp
-            } else if (strong) {
-                22.sp
-            } else {
-                18.sp
-            },
-        pulse = pulse,
-        strong = true,
-        brighter = strong,
-    )
-    if (recap.overkill > 0) {
-        Spacer(Modifier.height(4.dp))
-        BossBodyText(
-            "Overkill ${recap.overkill}",
-            style = MaterialTheme.typography.bodyMedium,
-            pulse = pulse,
-            strong = strong,
-        )
     }
 }
 

@@ -12,53 +12,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ascend.core.designsystem.motion.LocalMotionSpec
 import com.ascend.core.domain.dungeon.AdaptiveWeaknessBalance
 import com.ascend.core.domain.dungeon.WeaknessRecap
-import kotlinx.coroutines.delay
 
 private val CardShape = RoundedCornerShape(14.dp)
 private val CardFill = Color(0xF20C1016)
 private val WarmEdge = Color(0xFFE08A3C)
 
-/** PROPOSED BREAKTHROUGH card. Sound is a TODO hook only; no audio assets are added. */
 @Composable
-internal fun BreakthroughMoment(
-    recap: WeaknessRecap,
-    pulse: Float,
-    onFlash: (Boolean) -> Unit,
-) {
-    val spec = LocalMotionSpec.current
-    var showCard by remember(recap) { mutableStateOf(spec.reducedMotion) }
-    LaunchedEffect(recap, spec.reducedMotion) {
-        if (spec.reducedMotion) {
-            onFlash(false)
-            showCard = true
-        } else {
-            delay(AdaptiveWeaknessBalance.BREAKTHROUGH_SLOW_MS)
-            onFlash(true)
-            delay(AdaptiveWeaknessBalance.BREAKTHROUGH_FLASH_MS)
-            onFlash(false)
-            showCard = true
-            // Sound hook: play breakthrough audio when an asset exists.
-        }
-    }
-    if (!showCard) return
-    BreakthroughCard(recap = recap, pulse = pulse)
-}
-
-@Composable
-private fun BreakthroughCard(
+internal fun BreakthroughCard(
     recap: WeaknessRecap,
     pulse: Float,
 ) {
@@ -73,7 +40,7 @@ private fun BreakthroughCard(
     ) {
         BossDisplayText(
             AdaptiveWeaknessBalance.FEEDBACK_PERSONAL_RECORD,
-            maxFontSize = 28.sp,
+            maxFontSize = 26.sp,
             pulse = pulse,
             strong = true,
             brighter = true,
@@ -89,7 +56,7 @@ private fun BreakthroughCard(
         Spacer(Modifier.height(6.dp))
         BossDisplayText(
             AdaptiveWeaknessBalance.FEEDBACK_BREAKTHROUGH,
-            maxFontSize = 24.sp,
+            maxFontSize = 16.sp,
             pulse = pulse,
             strong = true,
             brighter = true,

@@ -52,8 +52,8 @@ Names are constants in `AdaptiveWeaknessBalance`. Only the highest qualifying im
 
 | Feedback | When it fires | Damage |
 |---|---|---|
-| HIT | Ordinary contribution | 100% |
-| CRITICAL HIT | Goal met, or a small / meaningful improvement | 100%, or +3% / +5% |
+| HIT | Contributes, but no goal or baseline is met | 100% |
+| CRITICAL HIT | Personalized goal or baseline met, or a small / meaningful improvement | 100%, or +3% / +5% |
 | HEAVY CRITICAL | Significant improvement | +10% |
 | BREAKTHROUGH | Verified personal record | +15% |
 | CLASS RESONANCE | Class affinity, code name `ClassAffinity` | +5% |
@@ -77,7 +77,7 @@ Weakness effects under the announcement:
 
 Effects are drawn in Compose over the existing silhouette. Low-end devices keep them subtle. Reduced motion uses a static glyph or glow.
 
-The recap shows the hit damage as a large number. 100% combat is 1,000. 120% combat is 1,200. One workout produces at most one feedback recap. Paused activity, missing metrics, and inferred metrics never create a CRITICAL HIT, HEAVY CRITICAL, or BREAKTHROUGH. The recap shows the metric, the goal, the actual value, and the percent over the goal when the goal is exceeded.
+Combat feedback plays as its own overlay sequence above the card: one announcement, then EXECUTION, then the card returns to a clean defeated state. The recap shows the hit damage as a large number. 100% combat is 1,000. 120% combat is 1,200. One workout produces at most one feedback recap. Paused activity, missing metrics, and inferred metrics never create a CRITICAL HIT, HEAVY CRITICAL, or BREAKTHROUGH. The recap shows the metric, the goal, the actual value, and the percent over the goal when the goal is exceeded.
 
 When hit damage exceeds remaining HP, EXECUTION shows the overkill amount. Higher overkill uses a stronger finisher treatment. Overkill never changes loot odds, XP, or physical requirements.
 

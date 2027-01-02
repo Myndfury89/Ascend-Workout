@@ -1,13 +1,18 @@
 package com.ascend.feature.workouts
 
-import com.ascend.core.domain.dungeon.BossGoal
 import com.ascend.core.domain.dungeon.BossTrial
-import kotlin.math.roundToInt
+import com.ascend.core.domain.dungeon.BossWeaknessCatalog
 
 internal const val BOSS_BATTLE_HEADER = "BOSS BATTLE"
 internal const val BOSS_TYPE_LABEL = "Stoneborne"
 internal const val BOSS_PANEL_TO_DEFEAT = "To defeat"
-internal const val BOSS_PANEL_CHALLENGE = "Challenge type"
+internal const val BOSS_PANEL_CHALLENGE = "Weaknesses"
+internal const val BOSS_CRITICAL_HIT = "CRITICAL HIT"
+internal const val BOSS_PR_CRITICAL_HIT = "PERSONAL RECORD — CRITICAL HIT"
+internal const val BOSS_IMPROVED_HIT = "Improved"
+internal const val BOSS_RECORD_MARK = "Record Mark"
+internal const val BOSS_RECORD_MARK_EARNED = "Record Mark earned"
+internal const val BOSS_PR_FLAVOR = "Beat your best to land a Personal Record Critical"
 internal const val BOSS_PANEL_LEVEL = "Your level"
 internal const val BOSS_PANEL_TYPE = "Boss type"
 
@@ -17,48 +22,28 @@ internal data class BossChallengeCopy(
 )
 
 /**
- * Display-only wording for the current trial. Uses the existing starter, day count,
- * and optional performance goal. Does not change scoring.
+ * Display-only wording for the current trial. A standard trial is one normal workout.
+ * The second panel shows the boss's proposed weaknesses, not a required exercise.
  */
-private const val AMOUNT_SCALE = 100.0
-
 internal fun bossChallengeCopy(
-    firstTime: Boolean,
     trial: BossTrial,
+    bossIndex: Int = trial.bossIndex,
 ): BossChallengeCopy {
     val goal = trial.goal
-    val days = trial.days.coerceAtLeast(1)
     val toDefeat =
-        when {
-            firstTime || (goal == null && days == 1) -> "Complete 1 workout"
-            goal == null -> "Log workouts on $days days"
-            days <= 1 -> performanceRequirement(goal)
-            else -> "${performanceRequirement(goal)}, and log workouts on $days days"
+        if (goal == null) {
+            "Complete 1 normal workout"
+        } else {
+            "Meet your usual ${formatGoal(goal.target)} ${goal.unit} of ${goal.name}"
         }
-    val challengeType =
-        when {
-            goal == null && (firstTime || days == 1) -> "Workouts"
-            goal == null -> "Consistency"
-            goal.unit.startsWith("distance") -> "Distance"
-            goal.unit == "reps" -> "Reps"
-            else -> "Workouts"
-        }
+    val challengeType = BossWeaknessCatalog.panelText(bossIndex)
     return BossChallengeCopy(toDefeat = toDefeat, challengeType = challengeType)
 }
 
-private fun performanceRequirement(goal: BossGoal): String {
-    val amount = formatGoalAmount(goal.target)
-    return when {
-        goal.unit.startsWith("distance") -> {
-            val unit = goal.unit.removePrefix("distance").trim().ifBlank { "distance" }
-            "Cover $amount $unit of ${goal.name} in one session"
-        }
-        goal.unit == "seconds" -> "Complete $amount seconds of ${goal.name} in one session"
-        else -> "Reach $amount ${goal.name} reps in one session"
-    }
-}
+private const val GOAL_TENTHS = 10.0
+private const val GOAL_WHOLE = 1.0
 
-private fun formatGoalAmount(value: Double): String {
-    val rounded = (value * AMOUNT_SCALE).roundToInt() / AMOUNT_SCALE
-    return if (rounded % 1.0 == 0.0) rounded.toInt().toString() else rounded.toString()
+private fun formatGoal(value: Double): String {
+    val rounded = (value * GOAL_TENTHS).toInt() / GOAL_TENTHS
+    return if (rounded % GOAL_WHOLE == 0.0) rounded.toInt().toString() else rounded.toString()
 }

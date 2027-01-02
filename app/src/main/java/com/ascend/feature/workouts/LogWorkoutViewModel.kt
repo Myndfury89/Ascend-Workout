@@ -2,6 +2,7 @@
 
 package com.ascend.feature.workouts
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -21,10 +22,12 @@ import com.ascend.core.domain.usecase.SeedExerciseCatalogUseCase
 import com.ascend.core.model.Difficulty
 import com.ascend.core.model.Exercise
 import com.ascend.core.model.ObjectiveType
+import com.ascend.core.model.PlayerProgress
 import com.ascend.core.model.WorkoutSet
 import com.ascend.core.model.WorkoutStatus
 import com.ascend.navigation.LogWorkout
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -74,6 +77,7 @@ class LogWorkoutViewModel
         private val workoutRepository: WorkoutRepository,
         private val seedExerciseCatalog: SeedExerciseCatalogUseCase,
         private val savedStateHandle: SavedStateHandle,
+        @param:ApplicationContext private val context: Context,
     ) : ViewModel() {
         private val route = savedStateHandle.toRoute<LogWorkout>()
         private val userId = MutableStateFlow<String?>(null)
@@ -196,62 +200,79 @@ class LogWorkoutViewModel
             edit {
                 val id = workoutId ?: return@edit
                 if (!save()) return@edit
-                val before = playerRepository.observeProgress(requireNotNull(userId.value)).first()
+                val uid = requireNotNull(userId.value)
+                val before = playerRepository.observeProgress(uid).first()
                 when (val result = workoutRepository.completeWorkout(id)) {
-                    is CompleteWorkoutResult.Completed -> {
-                        val progress = playerRepository.observeProgress(requireNotNull(userId.value)).first()
-                        val workout = workoutRepository.getWorkout(id)
-                        val gains =
-                            result.attributeDeltas
-                                .filter { it.value > 0L }
-                                .map { CelebrationAttributeGain(it.key, it.value) }
-                                .sortedBy { it.attribute.ordinal }
-                        val subtitle =
-                            workoutSubtitle(
-                                workout?.title ?: editor.value.title,
-                                workout?.durationSeconds,
-                                workout?.sets.orEmpty(),
-                            )
-                        val level = progress?.level ?: result.newLevel
-                        val into = progress?.currentLevelXp ?: 0L
-                        val toNext = progress?.xpToNextLevel ?: 0L
-                        val info =
-                            WorkoutCompletionInfo(
-                                xp = result.xpAwarded,
-                                leveledUp = result.leveledUp,
-                                newLevel = result.newLevel,
-                                celebration =
-                                    RewardCelebrationModel(
-                                        title = "TRAINING COMPLETE",
-                                        subtitle = subtitle,
-                                        xp = result.xpAwarded,
-                                        gains = gains,
-                                        level = level,
-                                        leveledUp = result.leveledUp,
-                                        xpIntoLevel = into,
-                                        xpToNextLevel = toNext,
-                                        classAffinityBonusApplied = result.rewardBreakdown.classAffinityBonusApplied(),
-                                        levelBefore = before?.level ?: level,
-                                        xpIntoLevelBefore = before?.currentLevelXp ?: 0L,
-                                        xpToNextLevelBefore = before?.xpToNextLevel ?: toNext,
-                                        spokenSummary =
-                                            celebrationSummary(
-                                                title = "Training complete",
-                                                subtitle = subtitle,
-                                                xp = result.xpAwarded,
-                                                gains = gains,
-                                                level = level,
-                                                xpIntoLevel = into,
-                                                xpToNextLevel = toNext,
-                                            ),
-                                    ),
-                            )
-                        editor.value = editor.value.copy(completion = info)
-                    }
+                    is CompleteWorkoutResult.Completed ->
+                        showCompletion(uid, id, result, before)
                     CompleteWorkoutResult.Empty -> refreshSets()
                     else -> close()
                 }
             }
+
+        private suspend fun creditActiveTrial(uid: String) {
+            val history = workoutRepository.observeWorkoutsForUser(uid).first()
+            BossTrialCredit.apply(context, uid, history)
+        }
+
+        private suspend fun showCompletion(
+            uid: String,
+            id: String,
+            result: CompleteWorkoutResult.Completed,
+            before: PlayerProgress?,
+        ) {
+            creditActiveTrial(uid)
+            val progress = playerRepository.observeProgress(uid).first()
+            val workout = workoutRepository.getWorkout(id)
+            val gains =
+                result.attributeDeltas
+                    .filter { it.value > 0L }
+                    .map { CelebrationAttributeGain(it.key, it.value) }
+                    .sortedBy { it.attribute.ordinal }
+            val subtitle =
+                workoutSubtitle(
+                    workout?.title ?: editor.value.title,
+                    workout?.durationSeconds,
+                    workout?.sets.orEmpty(),
+                )
+            val level = progress?.level ?: result.newLevel
+            val into = progress?.currentLevelXp ?: 0L
+            val toNext = progress?.xpToNextLevel ?: 0L
+            editor.value =
+                editor.value.copy(
+                    completion =
+                        WorkoutCompletionInfo(
+                            xp = result.xpAwarded,
+                            leveledUp = result.leveledUp,
+                            newLevel = result.newLevel,
+                            celebration =
+                                RewardCelebrationModel(
+                                    title = "TRAINING COMPLETE",
+                                    subtitle = subtitle,
+                                    xp = result.xpAwarded,
+                                    gains = gains,
+                                    level = level,
+                                    leveledUp = result.leveledUp,
+                                    xpIntoLevel = into,
+                                    xpToNextLevel = toNext,
+                                    classAffinityBonusApplied = result.rewardBreakdown.classAffinityBonusApplied(),
+                                    levelBefore = before?.level ?: level,
+                                    xpIntoLevelBefore = before?.currentLevelXp ?: 0L,
+                                    xpToNextLevelBefore = before?.xpToNextLevel ?: toNext,
+                                    spokenSummary =
+                                        celebrationSummary(
+                                            title = "Training complete",
+                                            subtitle = subtitle,
+                                            xp = result.xpAwarded,
+                                            gains = gains,
+                                            level = level,
+                                            xpIntoLevel = into,
+                                            xpToNextLevel = toNext,
+                                        ),
+                                ),
+                        ),
+                )
+        }
 
         private fun close() {
             editor.value = editor.value.copy(closed = true)

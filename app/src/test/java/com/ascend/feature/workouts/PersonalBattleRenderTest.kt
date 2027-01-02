@@ -17,9 +17,13 @@ import com.ascend.core.designsystem.motion.MotionSpec
 import com.ascend.core.designsystem.realm.RealmCatalog
 import com.ascend.core.designsystem.theme.AscendTheme
 import com.ascend.core.domain.dungeon.AdaptiveBoss
+import com.ascend.core.domain.dungeon.BossBandAssignment
+import com.ascend.core.domain.dungeon.BossWeaknessCatalog
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,15 +57,19 @@ class PersonalBattleRenderTest {
             }
         }
 
-        compose.onAllNodesWithContentDescription("The Dormant").onFirst().assertIsDisplayed()
+        val opening = AdaptiveBoss.names[BossBandAssignment.sequence(player).first().bossIndex]
+        val recommended = BossBandAssignment.recommendedLevel(BossBandAssignment.sequence(player).first().bossIndex)
+        compose.onAllNodesWithContentDescription(opening).onFirst().assertIsDisplayed()
         compose.onNodeWithContentDescription(BOSS_BATTLE_HEADER).assertIsDisplayed()
         compose.onNodeWithText("1000/1000 HP").assertIsDisplayed()
-        compose.onNodeWithText("Complete 1 workout").assertIsDisplayed()
-        compose.onNodeWithText("Workouts").assertIsDisplayed()
+        compose.onNodeWithText("Complete 1 normal workout").assertIsDisplayed()
+        val weaknesses =
+            BossWeaknessCatalog.panelText(BossBandAssignment.sequence(player).first().bossIndex)
+        compose.onNodeWithText(weaknesses).assertIsDisplayed()
         compose.onNodeWithContentDescription(BOSS_STARTER_TITLE).assertIsDisplayed()
         compose.onNodeWithText(BOSS_STARTER_GOAL).assertIsDisplayed()
         compose.onNodeWithText("Start starter trial").assertIsDisplayed()
-        compose.onNodeWithText("Recommended from level 5. Guidance only.").assertIsDisplayed()
+        compose.onNodeWithText("Recommended from level $recommended. Guidance only.").assertIsDisplayed()
         compose.onNodeWithText("Trial 1 of 20").assertDoesNotExist()
     }
 
@@ -85,7 +93,8 @@ class PersonalBattleRenderTest {
             }
         }
 
-        compose.onAllNodesWithContentDescription("The Dormant").onFirst().assertIsDisplayed()
+        val opening = AdaptiveBoss.names[BossBandAssignment.sequence(player).first().bossIndex]
+        compose.onAllNodesWithContentDescription(opening).onFirst().assertIsDisplayed()
         compose.onNodeWithContentDescription(BOSS_BATTLE_HEADER).assertIsDisplayed()
         compose.onNodeWithText("1000/1000 HP").assertIsDisplayed()
         compose.onNodeWithText(BOSS_STARTER_GOAL).assertIsDisplayed()
@@ -99,7 +108,7 @@ class PersonalBattleRenderTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = context.getSharedPreferences(BossTrialStore.prefsName(player), Context.MODE_PRIVATE)
         prefs.edit().clear().apply()
-        val store = BossTrialStore(prefs)
+        val store = BossTrialStore(prefs, player)
         store.save(AdaptiveBoss.starter(1L, "UTC"))
         assertNotNull(store.readTrial())
 
@@ -126,7 +135,39 @@ class PersonalBattleRenderTest {
         compose.onNodeWithText(BOSS_ABANDON_CONFIRM).performClick()
         compose.onNodeWithText("Start starter trial").assertIsDisplayed()
         assertNull(store.readTrial())
-        assertEquals(0, store.index())
+        assertEquals(0, prefs.getInt("slot", 0))
+    }
+
+    @Test
+    fun `pause keeps the trial and resume restores the active card`() {
+        val player = "pause-player"
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences(BossTrialStore.prefsName(player), Context.MODE_PRIVATE)
+        prefs.edit().clear().apply()
+        val store = BossTrialStore(prefs, player)
+        store.save(AdaptiveBoss.starter(1L, "UTC"))
+
+        compose.setContent {
+            AscendTheme(darkTheme = true) {
+                CompositionLocalProvider(LocalMotionSpec provides MotionSpec.Reduced) {
+                    PersonalBattle(
+                        WorkoutsUiState(isLoading = false, workouts = emptyList(), player = player, level = 1),
+                        realm = RealmCatalog.realmForLevel(24),
+                        lowPerformance = true,
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText(BOSS_PAUSE_ACTION).assertIsDisplayed().performClick()
+        compose.onNodeWithText(BOSS_RESUME_ACTION).assertIsDisplayed()
+        compose.onNodeWithText(BOSS_PAUSED_COPY).assertIsDisplayed()
+        assertTrue(store.readTrial()!!.suspended)
+
+        compose.onNodeWithText(BOSS_RESUME_ACTION).performClick()
+        compose.onNodeWithText(BOSS_PAUSE_ACTION).assertIsDisplayed()
+        assertFalse(store.readTrial()!!.suspended)
+        assertNotNull(store.readTrial())
     }
 
     @Test

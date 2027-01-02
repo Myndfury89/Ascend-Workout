@@ -60,4 +60,7 @@
     <string name="workout_keep">Keep workout</string>
     <string name="workout_finish">Finish Workout</string>
     <string name="workout_complete_title">Workout complete</string>
+
+    <!-- ClassAffinity display. Resonance is already a cooperative-play term. -->
+    <string name="class_resonance">CLASS RESONANCE</string>
 </resources>

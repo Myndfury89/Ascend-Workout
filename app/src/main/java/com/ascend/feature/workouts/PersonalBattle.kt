@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -60,13 +61,21 @@ import com.ascend.core.designsystem.realm.RealmDefinition
 import com.ascend.core.designsystem.textanim.RequiemDisplayTitle
 import com.ascend.core.designsystem.theme.StatusPalette
 import com.ascend.core.domain.dungeon.AdaptiveBoss
+import com.ascend.core.domain.dungeon.BossBandAssignment
+import com.ascend.core.domain.dungeon.BossChallengeKind
 import com.ascend.core.domain.dungeon.BossProgress
+import com.ascend.core.domain.dungeon.BossRewardState
 import com.ascend.core.domain.dungeon.BossTrial
+import com.ascend.core.domain.dungeon.WeaknessCategory
 import kotlin.math.sin
 
 internal const val BOSS_STARTER_TITLE = "Starter trial"
 internal const val BOSS_STARTER_GOAL =
     "Complete one workout to begin. There is no deadline, and rest is never penalized."
+internal const val BOSS_PAUSE_ACTION = "Pause trial"
+internal const val BOSS_RESUME_ACTION = "Resume trial"
+internal const val BOSS_PAUSED_COPY =
+    "This trial is paused. Progress is kept, and rest is never penalized."
 internal const val BOSS_ABANDON_ACTION = "Abandon / restart"
 internal const val BOSS_ABANDON_TITLE = "Abandon this trial?"
 internal const val BOSS_ABANDON_BODY =
@@ -99,15 +108,23 @@ internal fun PersonalBattle(
         LaunchedEffect(Unit) { onBattleVisible(false) }
         return
     }
-    val prefs = LocalContext.current.getSharedPreferences(BossTrialStore.prefsName(state.player), 0)
-    val store = remember(prefs) { BossTrialStore(prefs) }
-    var index by remember(store) { mutableStateOf(store.index()) }
+    val context = LocalContext.current
+    val prefs = context.getSharedPreferences(BossTrialStore.prefsName(state.player), 0)
+    val store = remember(prefs, state.player) { BossTrialStore(prefs, state.player) }
+    val rewards = remember(prefs) { BossRewardStore(prefs) }
+    var index by remember(store) { mutableStateOf(store.currentBossIndex()) }
     var active by remember(store) { mutableStateOf(store.readTrial()) }
+    var rewardState by remember(rewards) { mutableStateOf(rewards.state()) }
     var confirmingAbandon by remember { mutableStateOf(false) }
     val name = AdaptiveBoss.names.getOrNull(index)
-    val recommendedLevel = (index + 1) * AdaptiveBoss.LEVEL_STEP
+    val recommendedLevel = if (index in AdaptiveBoss.names.indices) BossBandAssignment.recommendedLevel(index) else 0
     val firstTime = state.workouts.none { it.isCompleted && it.sets.isNotEmpty() }
     LaunchedEffect(name) { onBattleVisible(name != null) }
+    LaunchedEffect(state.workouts, active, state.player) {
+        BossTrialCredit.apply(context, state.player, state.workouts)
+        active = store.readTrial()
+        rewardState = rewards.state()
+    }
 
     if (name == null) return
 
@@ -153,14 +170,24 @@ internal fun PersonalBattle(
                 firstTime = firstTime,
                 active = active,
                 lowPerformance = lowPerformance,
+                variant = store.currentVariant(),
+                rewardState = rewardState,
                 onStart = { value ->
                     store.save(value)
                     active = value
                 },
                 onVictory = {
                     store.recordVictory()
-                    index++
+                    index = store.currentBossIndex()
                     active = null
+                },
+                onPause = {
+                    store.setPaused(true, System.currentTimeMillis())
+                    active = store.readTrial()
+                },
+                onResume = {
+                    store.setPaused(false, System.currentTimeMillis())
+                    active = store.readTrial()
                 },
                 onAbandon = { confirmingAbandon = true },
             )
@@ -188,39 +215,69 @@ private fun ActiveBossCard(
     firstTime: Boolean,
     active: BossTrial?,
     lowPerformance: Boolean,
+    variant: BossChallengeKind,
+    rewardState: BossRewardState,
     onStart: (BossTrial) -> Unit,
     onVictory: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
     onAbandon: () -> Unit,
 ) {
     val now = System.currentTimeMillis()
     val trial =
-        active ?: remember(state.workouts, firstTime) {
-            if (firstTime) AdaptiveBoss.starter(now) else AdaptiveBoss.offer(state.workouts, now)
+        (
+            active ?: remember(state.workouts, firstTime, variant) {
+                if (firstTime) AdaptiveBoss.starter(now) else AdaptiveBoss.offer(state.workouts, now, kind = variant)
+            }
+        ).copy(bossIndex = index)
+    val score =
+        AdaptiveBoss.score(trial, state.workouts, System.currentTimeMillis(), state.classId, rewardState)
+    val copy = bossChallengeCopy(trial = trial, bossIndex = index)
+    var flashWhite by remember(score.recap) { mutableStateOf(false) }
+    var beat by remember(score.recap) {
+        mutableStateOf(if (score.recap == null) CombatBeat.SETTLED else CombatBeat.ANNOUNCEMENT)
+    }
+    Box(Modifier.fillMaxWidth()) {
+        Column {
+            BossDisplayText(BOSS_BATTLE_HEADER, maxFontSize = 22.sp, pulse = 1f, strong = true)
+            Spacer(Modifier.height(6.dp))
+            BossHeroStage(
+                index = index,
+                name = name,
+                playerLevel = state.level,
+                copy = copy,
+                lowPerformance = lowPerformance,
+                weaknessEffect = score.recap?.weaknessEffect,
+                flashWhite = flashWhite,
+            )
+            Spacer(Modifier.height(8.dp))
+            BossStatsPanel(
+                name = name,
+                recommendedLevel = recommendedLevel,
+                firstTime = firstTime,
+                active = active,
+                trial = trial,
+                score = score,
+                lowPerformance = lowPerformance,
+                rewardState = rewardState,
+                feedbackSettled = beat == CombatBeat.SETTLED,
+                onStart = onStart,
+                onVictory = onVictory,
+                onPause = onPause,
+                onResume = onResume,
+                onAbandon = onAbandon,
+            )
         }
-    val score = AdaptiveBoss.score(trial, state.workouts, System.currentTimeMillis())
-    val copy = bossChallengeCopy(firstTime = firstTime && active == null, trial = trial)
-    BossDisplayText(BOSS_BATTLE_HEADER, maxFontSize = 22.sp, pulse = 1f, strong = true)
-    Spacer(Modifier.height(6.dp))
-    BossHeroStage(
-        index = index,
-        name = name,
-        playerLevel = state.level,
-        copy = copy,
-        lowPerformance = lowPerformance,
-    )
-    Spacer(Modifier.height(8.dp))
-    BossStatsPanel(
-        name = name,
-        recommendedLevel = recommendedLevel,
-        firstTime = firstTime,
-        active = active,
-        trial = trial,
-        score = score,
-        lowPerformance = lowPerformance,
-        onStart = onStart,
-        onVictory = onVictory,
-        onAbandon = onAbandon,
-    )
+        score.recap?.let { recap ->
+            CombatFeedbackOverlay(
+                recap = recap,
+                pulse = 1f,
+                onFlash = { flashWhite = it },
+                onBeat = { beat = it },
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+    }
 }
 
 @Composable
@@ -230,6 +287,8 @@ private fun BossHeroStage(
     playerLevel: Int,
     copy: BossChallengeCopy,
     lowPerformance: Boolean,
+    weaknessEffect: WeaknessCategory? = null,
+    flashWhite: Boolean = false,
 ) {
     val fontScale = LocalDensity.current.fontScale
     val spec = LocalMotionSpec.current
@@ -238,7 +297,12 @@ private fun BossHeroStage(
         val stack = maxWidth < 320.dp || fontScale >= 1.3f
         if (stack) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BossPortrait(index = index, bossName = name, lowPerformance = lowPerformance)
+                BossPortrait(
+                    index = index,
+                    bossName = name,
+                    lowPerformance = lowPerformance,
+                    overlay = BossPortraitOverlay(weaknessEffect, flashWhite),
+                )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     BossInfoPanel(BOSS_PANEL_TO_DEFEAT, copy.toDefeat, Modifier.weight(1f), drift)
                     BossInfoPanel(BOSS_PANEL_CHALLENGE, copy.challengeType, Modifier.weight(1f), -drift)
@@ -254,6 +318,7 @@ private fun BossHeroStage(
                     index = index,
                     bossName = name,
                     lowPerformance = lowPerformance,
+                    overlay = BossPortraitOverlay(weaknessEffect, flashWhite),
                     modifier = Modifier.align(Alignment.Center).padding(horizontal = 28.dp),
                 )
                 BossInfoPanel(
@@ -335,8 +400,12 @@ private fun BossStatsPanel(
     trial: BossTrial,
     score: BossProgress,
     lowPerformance: Boolean,
+    rewardState: BossRewardState,
+    feedbackSettled: Boolean,
     onStart: (BossTrial) -> Unit,
     onVictory: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
     onAbandon: () -> Unit,
 ) {
     val spec = LocalMotionSpec.current
@@ -402,8 +471,12 @@ private fun BossStatsPanel(
             pulse = pulse,
             secondary = true,
         )
+        if (trial.bossIndex in rewardState.recordMarks) {
+            Spacer(Modifier.height(4.dp))
+            BossBodyText(BOSS_RECORD_MARK, style = MaterialTheme.typography.bodySmall, pulse = pulse)
+        }
         Spacer(Modifier.height(8.dp))
-        BossGoalCopy(firstTime = firstTime, active = active, trial = trial, score = score, pulse = pulse)
+        BossGoalCopy(firstTime = firstTime, active = active, trial = trial, pulse = pulse)
         Spacer(Modifier.height(8.dp))
         BossTrialActions(
             name = name,
@@ -412,8 +485,12 @@ private fun BossStatsPanel(
             active = active,
             score = score,
             pulse = pulse,
+            rewardState = rewardState,
+            feedbackSettled = feedbackSettled,
             onStart = onStart,
             onVictory = onVictory,
+            onPause = onPause,
+            onResume = onResume,
             onAbandon = onAbandon,
         )
     }
@@ -451,7 +528,6 @@ private fun BossGoalCopy(
     firstTime: Boolean,
     active: BossTrial?,
     trial: BossTrial,
-    score: BossProgress,
     pulse: Float,
 ) {
     if (firstTime) {
@@ -461,26 +537,48 @@ private fun BossGoalCopy(
         if (active != null) {
             Spacer(Modifier.height(4.dp))
             BossBodyText(
-                "Complete workouts on ${score.days}/${trial.days} days after starting. No deadline.",
+                if (trial.suspended) {
+                    BOSS_PAUSED_COPY
+                } else {
+                    "Complete one normal workout after starting. No deadline."
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 pulse = pulse,
             )
         }
     } else {
         BossBodyText(
-            "Complete workouts on ${score.days}/${trial.days} days after starting. No deadline.",
+            if (trial.suspended) {
+                BOSS_PAUSED_COPY
+            } else {
+                "Complete one normal workout after starting. No deadline."
+            },
             style = MaterialTheme.typography.bodyMedium,
             pulse = pulse,
         )
         trial.goal?.let {
             Spacer(Modifier.height(4.dp))
             BossBodyText(
-                "${it.name} · ${it.baseline} → ${it.target} ${it.unit} in one session",
+                "A usual session is about ${formatUsual(it.baseline)} ${it.unit}. Substitutions are allowed.",
                 style = MaterialTheme.typography.bodyMedium,
                 pulse = pulse,
             )
         }
+        if (active != null && !trial.suspended) {
+            Spacer(Modifier.height(4.dp))
+            BossBodyText(
+                BOSS_PR_FLAVOR,
+                style = MaterialTheme.typography.bodySmall,
+                pulse = pulse,
+                secondary = true,
+            )
+        }
     }
+}
+
+private fun formatUsual(value: Double): String {
+    val rounded = (value * 100.0).toInt() / 100.0
+    return if (rounded % 1.0 == 0.0) rounded.toInt().toString() else rounded.toString()
 }
 
 @Composable
@@ -491,8 +589,12 @@ private fun BossTrialActions(
     active: BossTrial?,
     score: BossProgress,
     pulse: Float,
+    rewardState: BossRewardState,
+    feedbackSettled: Boolean,
     onStart: (BossTrial) -> Unit,
     onVictory: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
     onAbandon: () -> Unit,
 ) {
     val primary =
@@ -502,21 +604,24 @@ private fun BossTrialActions(
         )
     when {
         active == null -> {
-            if (trial.goal != null) {
-                Button(
-                    onClick = { onStart(trial.copy(started = System.currentTimeMillis())) },
-                    colors = primary,
-                ) {
-                    BossBodyText("Start challenge", style = MaterialTheme.typography.labelLarge, pulse = pulse)
-                }
-                Spacer(Modifier.height(4.dp))
-            }
             Button(
-                onClick = { onStart(trial.copy(started = System.currentTimeMillis(), goal = null)) },
+                onClick = { onStart(trial.copy(started = System.currentTimeMillis())) },
                 colors = primary,
             ) {
                 BossBodyText(
-                    if (firstTime) "Start starter trial" else "Start with consistency only",
+                    if (firstTime) "Start starter trial" else "Start trial",
+                    style = MaterialTheme.typography.labelLarge,
+                    pulse = pulse,
+                )
+            }
+        }
+        trial.suspended -> {
+            Button(onClick = onResume, colors = primary) {
+                BossBodyText(BOSS_RESUME_ACTION, style = MaterialTheme.typography.labelLarge, pulse = pulse)
+            }
+            TextButton(onClick = onAbandon) {
+                BossBodyText(
+                    BOSS_ABANDON_ACTION,
                     style = MaterialTheme.typography.labelLarge,
                     pulse = pulse,
                 )
@@ -524,25 +629,21 @@ private fun BossTrialActions(
         }
         score.damage == AdaptiveBoss.HP -> {
             BossBodyText("$name defeated", style = MaterialTheme.typography.bodyMedium, pulse = pulse)
-            Button(onClick = onVictory, colors = primary) {
-                BossBodyText("Record victory", style = MaterialTheme.typography.labelLarge, pulse = pulse)
+            if (feedbackSettled) {
+                if (trial.bossIndex in rewardState.recordMarks) {
+                    Spacer(Modifier.height(4.dp))
+                    BossBodyText(BOSS_RECORD_MARK, style = MaterialTheme.typography.bodyMedium, pulse = pulse)
+                }
+                Button(onClick = onVictory, colors = primary) {
+                    BossBodyText("Record victory", style = MaterialTheme.typography.labelLarge, pulse = pulse)
+                }
             }
         }
         else -> {
-            if (score.breakthrough) {
-                BossBodyText("Breakthrough earned · +250", style = MaterialTheme.typography.bodyMedium, pulse = pulse)
-            } else if (trial.goal != null) {
-                TextButton(onClick = { onStart(trial.copy(goal = null)) }) {
-                    BossBodyText(
-                        "Switch to consistency · keep days",
-                        style = MaterialTheme.typography.labelLarge,
-                        pulse = pulse,
-                    )
-                }
-            } else {
+            TextButton(onClick = onPause) {
                 BossBodyText(
-                    "Consistency · finish all days for +250",
-                    style = MaterialTheme.typography.bodyMedium,
+                    BOSS_PAUSE_ACTION,
+                    style = MaterialTheme.typography.labelLarge,
                     pulse = pulse,
                 )
             }
@@ -558,31 +659,70 @@ private fun BossTrialActions(
 }
 
 @Composable
-private fun BossDisplayText(
+internal fun BossDisplayText(
     text: String,
     maxFontSize: TextUnit,
     pulse: Float,
     strong: Boolean,
+    brighter: Boolean = false,
+    textAlign: TextAlign = TextAlign.Start,
 ) {
+    val glowAlpha =
+        if (brighter) {
+            1f
+        } else if (strong) {
+            0.9f
+        } else {
+            0.45f
+        }
+    val glowBlur =
+        if (brighter) {
+            28f
+        } else if (strong) {
+            20f
+        } else {
+            11f
+        }
     val glow =
         Shadow(
-            color = HotEdge.copy(alpha = (if (strong) 0.9f else 0.45f) * pulse),
+            color = HotEdge.copy(alpha = glowAlpha * pulse),
             offset = Offset.Zero,
-            blurRadius = if (strong) 20f else 11f,
+            blurRadius = glowBlur,
         )
     Box(Modifier.fillMaxWidth()) {
         RequiemDisplayTitle(
             text = text,
-            color = StatusPalette.ember.copy(alpha = (if (strong) 0.78f else 0.42f) * pulse),
+            color =
+                StatusPalette.ember.copy(
+                    alpha =
+                        (
+                            if (brighter) {
+                                0.95f
+                            } else if (strong) {
+                                0.78f
+                            } else {
+                                0.42f
+                            }
+                        ) * pulse,
+                ),
             maxFontSize = maxFontSize,
             minFontSize = 10.sp,
+            textAlign = textAlign,
             grungeEnabled = false,
             shadow = glow,
             announceAsHeading = false,
             modifier =
                 Modifier.then(
                     if (bossBlurSupported()) {
-                        Modifier.blur(if (strong) 8.dp else 4.dp)
+                        Modifier.blur(
+                            if (brighter) {
+                                12.dp
+                            } else if (strong) {
+                                8.dp
+                            } else {
+                                4.dp
+                            },
+                        )
                     } else {
                         Modifier
                     },
@@ -593,13 +733,24 @@ private fun BossDisplayText(
             color = CardInk,
             maxFontSize = maxFontSize,
             minFontSize = 10.sp,
-            shadow = glow.copy(blurRadius = if (strong) 14f else 8f),
+            textAlign = textAlign,
+            shadow =
+                glow.copy(
+                    blurRadius =
+                        if (brighter) {
+                            20f
+                        } else if (strong) {
+                            14f
+                        } else {
+                            8f
+                        },
+                ),
         )
     }
 }
 
 @Composable
-private fun BossBodyText(
+internal fun BossBodyText(
     text: String,
     style: TextStyle,
     pulse: Float,

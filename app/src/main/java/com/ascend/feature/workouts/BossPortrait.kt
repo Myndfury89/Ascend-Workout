@@ -34,6 +34,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.ascend.core.designsystem.motion.LocalMotionSpec
+import com.ascend.core.domain.dungeon.WeaknessCategory
 import kotlin.math.sin
 
 internal val BossHeroSize = 340.dp
@@ -54,6 +55,7 @@ internal fun BossPortrait(
     bossName: String,
     modifier: Modifier = Modifier,
     lowPerformance: Boolean = false,
+    overlay: BossPortraitOverlay = BossPortraitOverlay(),
 ) {
     val pulse = rememberBossGlowPulse(lowPerformance)
     val fontScale = LocalDensity.current.fontScale
@@ -75,6 +77,12 @@ internal fun BossPortrait(
                 contentDescription = bossName,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.size(side * 0.90f).padding(2.dp),
+            )
+            WeaknessEffectOverlay(
+                category = overlay.weaknessEffect,
+                lowPerformance = lowPerformance,
+                flashWhite = overlay.flashWhite,
+                modifier = Modifier.size(side * 0.90f),
             )
         }
     }
@@ -149,5 +157,10 @@ private fun DrawScope.drawBrightMedallion(pulse: Float) {
         style = Stroke(width = 2f, cap = StrokeCap.Round),
     )
 }
+
+internal data class BossPortraitOverlay(
+    val weaknessEffect: WeaknessCategory? = null,
+    val flashWhite: Boolean = false,
+)
 
 internal fun bossBlurSupported(): Boolean = Build.VERSION.SDK_INT >= 31

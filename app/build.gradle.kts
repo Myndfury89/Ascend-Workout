@@ -317,3 +317,15 @@ roborazzi {
     // Goldens are committed next to the unit tests so verify runs in CI against the repo copy.
     outputDir.set(file("src/test/screenshots"))
 }
+
+// Fast release-safety gate: debug-only launchers and prototype activities must not appear in the
+// merged release manifest, and release BuildConfig.DEBUG must stay false. The companion unit test
+// ReleaseSafetyGuardTest covers source-set and navigation reachability without an Android build.
+tasks.register<Exec>("checkReleaseSafety") {
+    group = "verification"
+    description =
+        "Fails if debug-only launchers, prototype activities, or a debuggable process leak into release."
+    dependsOn("processReleaseManifest", "generateReleaseBuildConfig")
+    workingDir = rootProject.projectDir
+    commandLine("bash", rootProject.file(".github/scripts/check-release-safety.sh").absolutePath)
+}

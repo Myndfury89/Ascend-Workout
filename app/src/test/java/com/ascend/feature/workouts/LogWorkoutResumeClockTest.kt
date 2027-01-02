@@ -29,6 +29,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -82,8 +83,36 @@ class LogWorkoutResumeClockTest {
         Dispatchers.resetMain()
     }
 
-    private suspend fun openLogger(workoutId: String? = null): LogWorkoutViewModel {
-        val handle = SavedStateHandle(mapOf("exerciseId" to null, "workoutId" to workoutId))
+    @Test
+    fun `reopening a mixed workout selects the last logged exercise and keeps its time`() =
+        runBlocking {
+            val logger = openLogger()
+            logger.logSet()
+            val running = logger.uiState.first { it.ready }.exercises.single { it.id == "ex-run" }
+            logger.addSet(running, 5000, null, 1500L).join()
+            logger.saveForLater().join()
+
+            val restored = openLogger(draft().id).uiState.first { it.ready && it.exercises.isNotEmpty() }
+            val picked = resolvePreselectedExercise(restored.exercises, restored.preselectedExerciseId)
+            assertEquals("ex-run", picked?.id)
+            assertEquals(1500L, restored.sets.last().durationSeconds)
+        }
+
+    @Test
+    fun `process restoration prefers the latest remaining set over the original route`() =
+        runBlocking {
+            val handle = SavedStateHandle(mapOf("exerciseId" to "ex-run", "workoutId" to null))
+            val logger = openLogger(handle = handle)
+            logger.logSet()
+            val restored = openLogger(handle = handle).uiState.first { it.ready && it.exercises.isNotEmpty() }
+            assertEquals("ex-pushup", restored.preselectedExerciseId)
+            assertEquals(1, restored.sets.size)
+        }
+
+    private suspend fun openLogger(
+        workoutId: String? = null,
+        handle: SavedStateHandle = SavedStateHandle(mapOf("exerciseId" to null, "workoutId" to workoutId)),
+    ): LogWorkoutViewModel {
         val logger =
             LogWorkoutViewModel(players, workouts, SeedExerciseCatalogUseCase(db.exerciseDao()), handle)
         logger.uiState.first { it.ready && it.exercises.isNotEmpty() }

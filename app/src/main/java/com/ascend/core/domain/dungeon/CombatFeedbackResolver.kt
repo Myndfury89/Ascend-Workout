@@ -33,6 +33,56 @@ object CombatFeedbackResolver {
         remainingHp: Int = AdaptiveBoss.HP,
     ): Int = (hitDamage - remainingHp).coerceAtLeast(0)
 
+    fun percentCopy(recap: WeaknessRecap): CombatPercentCopy {
+        val bonus = recap.weaknessBonusPercent.coerceAtLeast(0)
+        val bonusLine =
+            if (bonus == 0) {
+                AdaptiveWeaknessBalance.BASE_DAMAGE_ZERO
+            } else {
+                "+$bonus% CRITICAL DAMAGE"
+            }
+        val classLine =
+            if (recap.classAffinity) {
+                "+${AdaptiveWeaknessBalance.CLASS_AFFINITY_PERCENT}% ${AdaptiveWeaknessBalance.CLASS_RESONANCE_DISPLAY}"
+            } else {
+                null
+            }
+        val uncapped = CombatModifierCalculator.uncappedPercent(bonus, recap.classAffinity)
+        val capped = recap.combatPercent < uncapped
+        val totalLine =
+            if (recap.classAffinity || capped) {
+                "TOTAL ${recap.combatPercent}%"
+            } else {
+                null
+            }
+        return CombatPercentCopy(
+            bonusLine = bonusLine,
+            classLine = classLine,
+            totalLine = totalLine,
+            cappedLine = if (capped) AdaptiveWeaknessBalance.CAPPED_AT_HARD_CAP else null,
+        )
+    }
+
+    fun accessibilityLabel(
+        recap: WeaknessRecap,
+        execution: Boolean = false,
+    ): String {
+        val copy = percentCopy(recap)
+        val title =
+            if (execution) {
+                AdaptiveWeaknessBalance.FEEDBACK_EXECUTION
+            } else {
+                recap.headline
+            }
+        val parts =
+            mutableListOf(title, copy.bonusLine, recap.hitDamage.toString())
+        copy.classLine?.let(parts::add)
+        copy.totalLine?.let(parts::add)
+        copy.cappedLine?.let(parts::add)
+        if (execution && recap.overkill > 0) parts += "Overkill ${recap.overkill}"
+        return parts.joinToString(". ")
+    }
+
     fun recordLine(exploit: WeaknessExploit?): String? {
         if (exploit == null) return null
         val before = formatValue(exploit.previousValue)
@@ -47,4 +97,15 @@ object CombatFeedbackResolver {
 
     private const val TENTHS = 10.0
     private const val WHOLE = 1.0
+}
+
+/** Overlay copy for the bonus that was applied to this hit. */
+data class CombatPercentCopy(
+    val bonusLine: String,
+    val classLine: String? = null,
+    val totalLine: String? = null,
+    val cappedLine: String? = null,
+) {
+    val lines: List<String>
+        get() = listOfNotNull(bonusLine, classLine, totalLine, cappedLine)
 }

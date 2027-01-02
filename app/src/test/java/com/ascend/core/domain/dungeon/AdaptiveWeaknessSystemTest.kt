@@ -93,6 +93,74 @@ class AdaptiveWeaknessSystemTest {
         assertEquals(15, AdaptiveWeaknessBalance.WEAKNESS_CAP_PERCENT)
         assertEquals(5, AdaptiveWeaknessBalance.CLASS_AFFINITY_PERCENT)
         assertEquals(120, AdaptiveWeaknessBalance.HARD_CAP_PERCENT)
+        assertEquals("+0%", AdaptiveWeaknessBalance.BASE_DAMAGE_ZERO)
+        assertEquals("CAPPED AT 120%", AdaptiveWeaknessBalance.CAPPED_AT_HARD_CAP)
+    }
+
+    @Test
+    fun combatOverlayShowsAppliedBonusPercentages() {
+        val met = recap(bonus = 0, combat = 100, feedback = CombatFeedback.CRITICAL_HIT)
+        assertEquals(listOf("+0%"), CombatFeedbackResolver.percentCopy(met).lines)
+        assertTrue(CombatFeedbackResolver.accessibilityLabel(met).contains("+0%"))
+
+        val meaningful = recap(bonus = 5, combat = 105, feedback = CombatFeedback.CRITICAL_HIT)
+        assertEquals(listOf("+5% CRITICAL DAMAGE"), CombatFeedbackResolver.percentCopy(meaningful).lines)
+
+        val heavy = recap(bonus = 10, combat = 110, feedback = CombatFeedback.HEAVY_CRITICAL)
+        assertEquals(listOf("+10% CRITICAL DAMAGE"), CombatFeedbackResolver.percentCopy(heavy).lines)
+
+        val breakthrough =
+            recap(
+                bonus = 15,
+                combat = 120,
+                feedback = CombatFeedback.BREAKTHROUGH,
+                classAffinity = true,
+            )
+        assertEquals(
+            listOf("+15% CRITICAL DAMAGE", "+5% CLASS RESONANCE", "TOTAL 120%"),
+            CombatFeedbackResolver.percentCopy(breakthrough).lines,
+        )
+        val spoken = CombatFeedbackResolver.accessibilityLabel(breakthrough)
+        assertTrue(spoken.contains("+15% CRITICAL DAMAGE"))
+        assertTrue(spoken.contains("+5% CLASS RESONANCE"))
+        assertTrue(spoken.contains("TOTAL 120%"))
+
+        val trimmed = recap(bonus = 20, combat = 120, feedback = CombatFeedback.BREAKTHROUGH, classAffinity = true)
+        assertTrue(CombatFeedbackResolver.percentCopy(trimmed).lines.contains("CAPPED AT 120%"))
+        assertTrue(CombatFeedbackResolver.accessibilityLabel(trimmed).contains("CAPPED AT 120%"))
+    }
+
+    @Test
+    fun meaningfulImprovementAwardsFivePercentCriticalDamage() {
+        val history =
+            listOf(
+                distanceSession(day, 5.0, "km", "run"),
+                distanceSession(day * 2, 5.0, "km", "run"),
+                distanceSession(day * 3, 8.0, "km", "run"),
+            )
+        val trial = AdaptiveBoss.starter(day * 4, "UTC").copy(bossIndex = 0)
+        val improved = distanceSession(day * 5, 5.45, "km", "run")
+        val progress = AdaptiveBoss.score(trial, history + improved, day * 5)
+        assertEquals(CombatFeedback.CRITICAL_HIT, progress.recap?.feedback)
+        assertEquals(5, progress.recap?.weaknessBonusPercent)
+        assertEquals(105, progress.combatPercent)
+        assertEquals(listOf("+5% CRITICAL DAMAGE"), CombatFeedbackResolver.percentCopy(progress.recap!!).lines)
+    }
+
+    @Test
+    fun classAffinityAddsResonanceAndCanReachTheCap() {
+        val history = (1..3).map { runningSession(day * it, 5.0) }
+        val trial = AdaptiveBoss.starter(day * 4, "UTC").copy(bossIndex = 0)
+        val record = runningSession(day * 5, 6.0)
+        val progress = AdaptiveBoss.score(trial, history + record, day * 5, classId = "ranger")
+        assertEquals(CombatFeedback.BREAKTHROUGH, progress.recap?.feedback)
+        assertTrue(progress.recap!!.classAffinity)
+        assertEquals(15, progress.recap?.weaknessBonusPercent)
+        assertEquals(120, progress.combatPercent)
+        assertEquals(
+            listOf("+15% CRITICAL DAMAGE", "+5% CLASS RESONANCE", "TOTAL 120%"),
+            CombatFeedbackResolver.percentCopy(progress.recap!!).lines,
+        )
     }
 
     @Test
@@ -290,6 +358,31 @@ class AdaptiveWeaknessSystemTest {
         assertTrue(MeasuredMetric.DURATION_SECONDS in metrics)
         assertFalse(MeasuredMetric.REPS in metrics)
         assertFalse(MeasuredMetric.LOAD in metrics)
+    }
+
+    private fun recap(
+        bonus: Int,
+        combat: Int,
+        feedback: CombatFeedback,
+        classAffinity: Boolean = false,
+    ) = WeaknessRecap(
+        headline = CombatFeedbackResolver.headline(feedback),
+        exploit = null,
+        combatEffect = "Guard Break",
+        combatPercent = combat,
+        hitDamage = CombatModifierCalculator.hitDamage(combat),
+        feedback = feedback,
+        classAffinity = classAffinity,
+        weaknessBonusPercent = bonus,
+    )
+
+    private fun runningSession(
+        time: Long,
+        km: Double,
+    ): Workout {
+        val id = "d-running-$time"
+        val set = WorkoutSet(id, id, "running", "Running", null, 0, null, null, null, km, km, "km", time)
+        return Workout(id, "me", "Running", null, Difficulty.EASY, WorkoutStatus.COMPLETED, time, null, listOf(set))
     }
 
     private fun distanceSession(

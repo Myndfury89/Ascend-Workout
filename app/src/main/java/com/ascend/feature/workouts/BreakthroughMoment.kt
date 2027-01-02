@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ascend.core.domain.dungeon.AdaptiveWeaknessBalance
+import com.ascend.core.domain.dungeon.CombatFeedbackResolver
 import com.ascend.core.domain.dungeon.WeaknessRecap
 
 private val CardShape = RoundedCornerShape(14.dp)
@@ -62,12 +63,16 @@ internal fun BreakthroughCard(
             brighter = true,
         )
         Spacer(Modifier.height(4.dp))
-        BossBodyText(
-            AdaptiveWeaknessBalance.CRITICAL_DAMAGE_PR,
-            style = MaterialTheme.typography.bodyMedium,
-            pulse = pulse,
-            strong = true,
-        )
+        CombatFeedbackResolver.percentCopy(recap).lines.forEach { line ->
+            // Requiem's + and % glyphs are empty, so bonus lines use the body face.
+            BossBodyText(
+                line,
+                style = MaterialTheme.typography.titleMedium,
+                pulse = pulse,
+                strong = true,
+            )
+            Spacer(Modifier.height(4.dp))
+        }
         if (recap.recordMarkEarned) {
             Spacer(Modifier.height(4.dp))
             BossBodyText(

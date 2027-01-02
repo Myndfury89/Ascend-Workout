@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -664,6 +665,7 @@ internal fun BossDisplayText(
     pulse: Float,
     strong: Boolean,
     brighter: Boolean = false,
+    textAlign: TextAlign = TextAlign.Start,
 ) {
     val glowAlpha =
         if (brighter) {
@@ -705,6 +707,7 @@ internal fun BossDisplayText(
                 ),
             maxFontSize = maxFontSize,
             minFontSize = 10.sp,
+            textAlign = textAlign,
             grungeEnabled = false,
             shadow = glow,
             announceAsHeading = false,
@@ -730,6 +733,7 @@ internal fun BossDisplayText(
             color = CardInk,
             maxFontSize = maxFontSize,
             minFontSize = 10.sp,
+            textAlign = textAlign,
             shadow =
                 glow.copy(
                     blurRadius =

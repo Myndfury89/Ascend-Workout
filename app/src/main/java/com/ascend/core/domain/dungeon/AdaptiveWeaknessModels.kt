@@ -146,6 +146,7 @@ data class WeaknessRecap(
     val overkill: Int = 0,
     val weaknessEffect: WeaknessCategory? = null,
     val recordLine: String? = null,
+    val weaknessBonusPercent: Int = 0,
 )
 
 /** Local reward state for Record Marks, lifetime boss-battle PRs, and PR bonus cooldowns. */
@@ -206,6 +207,9 @@ object AdaptiveWeaknessBalance {
     const val CLASS_AFFINITY = "ClassAffinity"
     const val CRITICAL_DAMAGE_PR = "+15% CRITICAL DAMAGE"
     const val RECORD_MARK_EARNED = "◆ RECORD MARK EARNED"
+    const val BASE_DAMAGE_ZERO = "+0%"
+    const val CLASS_RESONANCE_DISPLAY = "CLASS RESONANCE"
+    const val CAPPED_AT_HARD_CAP = "CAPPED AT 120%"
 
     /** PROPOSED overkill presentation thresholds. They never change loot, XP, or requirements. */
     const val OVERKILL_STRONG = 100

@@ -154,6 +154,11 @@ class PersonalBattleScreenshotTest {
     }
 
     @Test
+    fun criticalHitPlusFiveRecap() {
+        captureShot(runShot("shot-crit-plus-5", listOf(5.0, 5.0, 8.0, 5.45), "realm_boss_critical_hit_plus_5.png"))
+    }
+
+    @Test
     fun heavyCriticalRecap() {
         captureShot(runShot("shot-heavy", listOf(5.0, 5.0, 8.0, 5.6), "realm_boss_heavy_critical.png"))
     }
@@ -161,6 +166,18 @@ class PersonalBattleScreenshotTest {
     @Test
     fun personalRecordCriticalHitRecap() {
         captureShot(runShot("shot-crit-pr", listOf(5.0, 5.0, 5.0, 6.0), "realm_boss_breakthrough.png"))
+    }
+
+    @Test
+    fun breakthroughClassAffinityRecap() {
+        captureShot(
+            runningShot(
+                "shot-pr-affinity",
+                listOf(5.0, 5.0, 5.0, 6.0),
+                "realm_boss_breakthrough_class_affinity.png",
+                classId = "ranger",
+            ),
+        )
     }
 
     @Test
@@ -262,7 +279,14 @@ class PersonalBattleScreenshotTest {
         forceOpeningBoss(prefs, store, shot.bossIndex)
         capture(shot.file, CaptureOptions(reducedMotion = shot.reducedMotion)) {
             WorkoutTabContent(
-                state = WorkoutsUiState(isLoading = false, workouts = shot.workouts, player = shot.player, level = 1),
+                state =
+                    WorkoutsUiState(
+                        isLoading = false,
+                        workouts = shot.workouts,
+                        player = shot.player,
+                        level = 1,
+                        classId = shot.classId,
+                    ),
                 onResumeWorkout = {},
                 onLogWorkout = {},
                 onOpenTrainingGrounds = {},
@@ -280,7 +304,29 @@ class PersonalBattleScreenshotTest {
     ): FeedbackShot {
         val times = fixtureTimes(distances.size)
         val workouts = times.mapIndexed { index, time -> runWorkout("$player-$time", player, time, distances[index]) }
-        return FeedbackShot(player, file, workouts, 0, options.beat, options.reducedMotion, options.lowPerformance)
+        return FeedbackShot(
+            player,
+            file,
+            workouts,
+            0,
+            options.beat,
+            options.reducedMotion,
+            options.lowPerformance,
+        )
+    }
+
+    private fun runningShot(
+        player: String,
+        distances: List<Double>,
+        file: String,
+        classId: String,
+    ): FeedbackShot {
+        val times = fixtureTimes(distances.size)
+        val workouts =
+            times.mapIndexed { index, time ->
+                runningWorkout("$player-$time", player, time, distances[index])
+            }
+        return FeedbackShot(player, file, workouts, 0, CombatBeat.ANNOUNCEMENT, false, true, classId)
     }
 
     private data class ShotOptions(
@@ -341,6 +387,39 @@ class PersonalBattleScreenshotTest {
         ),
     )
 
+    private fun runningWorkout(
+        id: String,
+        player: String,
+        time: Long,
+        km: Double,
+    ) = com.ascend.core.model.Workout(
+        id,
+        player,
+        "Running",
+        null,
+        com.ascend.core.model.Difficulty.EASY,
+        com.ascend.core.model.WorkoutStatus.COMPLETED,
+        time,
+        null,
+        listOf(
+            com.ascend.core.model.WorkoutSet(
+                id,
+                id,
+                "running",
+                "Running",
+                null,
+                0,
+                null,
+                null,
+                null,
+                km,
+                km,
+                "km",
+                time,
+            ),
+        ),
+    )
+
     private fun liftWorkout(
         id: String,
         player: String,
@@ -383,6 +462,7 @@ class PersonalBattleScreenshotTest {
         val beat: CombatBeat,
         val reducedMotion: Boolean,
         val lowPerformance: Boolean,
+        val classId: String? = null,
     )
 
     private companion object {

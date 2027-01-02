@@ -50,6 +50,7 @@ object WeaknessResolutionEngine {
             overkill = CombatFeedbackResolver.overkill(hitDamage),
             weaknessEffect = exploit?.category ?: profile?.primary?.firstOrNull(),
             recordLine = CombatFeedbackResolver.recordLine(exploit),
+            weaknessBonusPercent = exploit?.combatBonusPercent ?: 0,
         )
     }
 

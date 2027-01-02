@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,12 +20,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ascend.core.designsystem.motion.LocalMotionSpec
 import com.ascend.core.domain.dungeon.AdaptiveWeaknessBalance
 import com.ascend.core.domain.dungeon.CombatFeedback
+import com.ascend.core.domain.dungeon.CombatFeedbackResolver
+import com.ascend.core.domain.dungeon.CombatPercentCopy
 import com.ascend.core.domain.dungeon.WeaknessRecap
 import kotlinx.coroutines.delay
 
@@ -42,6 +49,8 @@ internal object CombatFeedbackStage {
 
 private val Scrim = Color(0x990A121C)
 private val BreakthroughScrim = Color(0xCC05080C)
+private val PanelFill = Color(0xE60A121C)
+private val PanelShape = RoundedCornerShape(12.dp)
 
 @Composable
 internal fun CombatFeedbackOverlay(
@@ -79,12 +88,16 @@ internal fun CombatFeedbackOverlay(
     }
     if (beat == CombatBeat.SETTLED) return
     val breakthrough = recap.feedback == CombatFeedback.BREAKTHROUGH && beat == CombatBeat.ANNOUNCEMENT
+    val execution = beat == CombatBeat.EXECUTION
     Box(
         modifier =
             modifier
                 .fillMaxSize()
                 .background(if (breakthrough) BreakthroughScrim else Scrim)
-                .padding(16.dp),
+                .padding(16.dp)
+                .semantics {
+                    contentDescription = CombatFeedbackResolver.accessibilityLabel(recap, execution)
+                },
         contentAlignment = Alignment.TopCenter,
     ) {
         if (beat == CombatBeat.ANNOUNCEMENT) {
@@ -101,24 +114,25 @@ private fun AnnouncementBeat(
     pulse: Float,
 ) {
     val size = announcementSize(recap.feedback)
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (recap.feedback != CombatFeedback.BREAKTHROUGH) {
-            BossDisplayText(
-                recap.headline,
-                maxFontSize = size,
-                pulse = pulse,
-                strong = true,
-                brighter = recap.feedback != CombatFeedback.HIT,
-            )
-            Spacer(Modifier.height(8.dp))
-        }
+    val copy = CombatFeedbackResolver.percentCopy(recap)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(PanelShape)
+            .background(PanelFill)
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         BossDisplayText(
-            recap.hitDamage.toString(),
-            maxFontSize = damageSize(recap.feedback),
+            recap.headline,
+            maxFontSize = size,
             pulse = pulse,
             strong = true,
-            brighter = recap.feedback == CombatFeedback.BREAKTHROUGH,
+            brighter = recap.feedback != CombatFeedback.HIT,
+            textAlign = TextAlign.Center,
         )
+        Spacer(Modifier.height(8.dp))
+        DamageAndPercent(recap = recap, copy = copy, pulse = pulse)
         Spacer(Modifier.height(8.dp))
         BossBodyText(recap.combatEffect, style = MaterialTheme.typography.bodyMedium, pulse = pulse)
         if (recap.feedback == CombatFeedback.BREAKTHROUGH) {
@@ -134,14 +148,25 @@ private fun ExecutionBeat(
     pulse: Float,
 ) {
     val strong = recap.overkill >= AdaptiveWeaknessBalance.OVERKILL_STRONG
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val copy = CombatFeedbackResolver.percentCopy(recap)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(PanelShape)
+            .background(PanelFill)
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         BossDisplayText(
             AdaptiveWeaknessBalance.FEEDBACK_EXECUTION,
             maxFontSize = if (strong) 32.sp else 26.sp,
             pulse = pulse,
             strong = true,
             brighter = strong,
+            textAlign = TextAlign.Center,
         )
+        Spacer(Modifier.height(8.dp))
+        DamageAndPercent(recap = recap, copy = copy, pulse = pulse)
         if (recap.overkill > 0) {
             Spacer(Modifier.height(8.dp))
             BossBodyText(
@@ -151,6 +176,34 @@ private fun ExecutionBeat(
                 strong = strong,
             )
         }
+    }
+}
+
+@Composable
+private fun DamageAndPercent(
+    recap: WeaknessRecap,
+    copy: CombatPercentCopy,
+    pulse: Float,
+) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        copy.lines.forEach { line ->
+            // Requiem's + and % glyphs are empty, so bonus lines use the body face.
+            BossBodyText(
+                line,
+                style = MaterialTheme.typography.titleMedium,
+                pulse = pulse,
+                strong = true,
+            )
+            Spacer(Modifier.height(4.dp))
+        }
+        BossDisplayText(
+            recap.hitDamage.toString(),
+            maxFontSize = damageSize(recap.feedback),
+            pulse = pulse,
+            strong = true,
+            brighter = recap.feedback == CombatFeedback.BREAKTHROUGH,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

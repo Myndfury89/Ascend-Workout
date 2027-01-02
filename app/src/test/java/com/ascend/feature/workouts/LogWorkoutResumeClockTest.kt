@@ -85,7 +85,13 @@ class LogWorkoutResumeClockTest {
     private suspend fun openLogger(workoutId: String? = null): LogWorkoutViewModel {
         val handle = SavedStateHandle(mapOf("exerciseId" to null, "workoutId" to workoutId))
         val logger =
-            LogWorkoutViewModel(players, workouts, SeedExerciseCatalogUseCase(db.exerciseDao()), handle)
+            LogWorkoutViewModel(
+                players,
+                workouts,
+                SeedExerciseCatalogUseCase(db.exerciseDao()),
+                handle,
+                ApplicationProvider.getApplicationContext(),
+            )
         logger.uiState.first { it.ready && it.exercises.isNotEmpty() }
         return logger
     }

@@ -1,3 +1,4 @@
+import java.io.File
 import java.util.Properties
 
 // Backend config (Supabase) is read from a git-ignored secrets.properties at the repo root and
@@ -44,6 +45,57 @@ fun communityEnabledField(default: Boolean = false): String {
     return enabled.toString()
 }
 
+// Upload-key signing for Play release bundles. Values come from the environment first, then from
+// Gradle properties of the same names (or the dotted aliases below). Signing is applied only when
+// every value is present and the keystore file exists, so local debug builds and CI without
+// secrets keep working. Never commit a keystore or any of these values.
+fun releaseSigningValue(
+    envName: String,
+    vararg propertyAliases: String,
+): String? {
+    val fromEnv = System.getenv(envName)?.trim().orEmpty()
+    if (fromEnv.isNotEmpty()) return fromEnv
+    for (name in listOf(envName) + propertyAliases) {
+        val fromProperty = (project.findProperty(name) as String?)?.trim().orEmpty()
+        if (fromProperty.isNotEmpty()) return fromProperty
+    }
+    return null
+}
+
+val releaseKeystorePath =
+    releaseSigningValue("ASCEND_UPLOAD_KEYSTORE_PATH", "ascend.upload.keystore.path")
+val releaseKeystorePassword =
+    releaseSigningValue("ASCEND_UPLOAD_KEYSTORE_PASSWORD", "ascend.upload.keystore.password")
+val releaseKeyAlias =
+    releaseSigningValue("ASCEND_UPLOAD_KEY_ALIAS", "ascend.upload.key.alias")
+val releaseKeyPassword =
+    releaseSigningValue("ASCEND_UPLOAD_KEY_PASSWORD", "ascend.upload.key.password")
+val releaseKeystoreFile: File? =
+    releaseKeystorePath?.let { path ->
+        val candidate = File(path)
+        if (candidate.isAbsolute) candidate else rootProject.file(path)
+    }
+val releaseSigningReady =
+    releaseKeystoreFile?.isFile == true &&
+        !releaseKeystorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()
+
+if (!releaseSigningReady &&
+    listOf(
+        releaseKeystorePath,
+        releaseKeystorePassword,
+        releaseKeyAlias,
+        releaseKeyPassword,
+    ).any { !it.isNullOrBlank() }
+) {
+    logger.warn(
+        "Release signing is disabled: set ASCEND_UPLOAD_KEYSTORE_PATH, " +
+            "ASCEND_UPLOAD_KEYSTORE_PASSWORD, ASCEND_UPLOAD_KEY_ALIAS, and " +
+            "ASCEND_UPLOAD_KEY_PASSWORD together, and point the path at an existing keystore.",
+    )
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -85,6 +137,17 @@ android {
         buildConfigField("boolean", "COMMUNITY_ENABLED", communityEnabledField(default = false))
     }
 
+    signingConfigs {
+        if (releaseSigningReady) {
+            create("release") {
+                storeFile = releaseKeystoreFile
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -111,6 +174,9 @@ android {
         }
         release {
             isMinifyEnabled = true
+            if (releaseSigningReady) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             buildConfigField("boolean", "COMMUNITY_ENABLED", communityEnabledField(default = false))
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -250,4 +316,16 @@ dependencies {
 roborazzi {
     // Goldens are committed next to the unit tests so verify runs in CI against the repo copy.
     outputDir.set(file("src/test/screenshots"))
+}
+
+// Fast release-safety gate: debug-only launchers and prototype activities must not appear in the
+// merged release manifest, and release BuildConfig.DEBUG must stay false. The companion unit test
+// ReleaseSafetyGuardTest covers source-set and navigation reachability without an Android build.
+tasks.register<Exec>("checkReleaseSafety") {
+    group = "verification"
+    description =
+        "Fails if debug-only launchers, prototype activities, or a debuggable process leak into release."
+    dependsOn("processReleaseManifest", "generateReleaseBuildConfig")
+    workingDir = rootProject.projectDir
+    commandLine("bash", rootProject.file(".github/scripts/check-release-safety.sh").absolutePath)
 }

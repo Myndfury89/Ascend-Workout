@@ -55,7 +55,7 @@ data class LogWorkoutUiState(
     val difficulty: Difficulty = Difficulty.MODERATE,
     val sets: List<WorkoutSet> = emptyList(),
     val completion: WorkoutCompletionInfo? = null,
-    // Preselected in the picker when entered from Training Grounds; null from the FAB path.
+    // Seed the picker once from the last retained set on resume or the Training Grounds route on entry.
     val preselectedExerciseId: String? = null,
 ) {
     val canFinish: Boolean get() = sets.isNotEmpty()
@@ -117,6 +117,7 @@ class LogWorkoutViewModel
                                 title = draft.title,
                                 difficulty = draft.difficulty,
                                 sets = draft.sets,
+                                preselectedExerciseId = draft.sets.lastOrNull()?.exerciseId,
                             )
                         } else {
                             editor.value.copy(closed = true)
